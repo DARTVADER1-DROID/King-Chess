@@ -223,9 +223,6 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                     self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 1)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
     def test_pawn_promotion_offers_all_pieces_and_undo_restores_pawn(self):
         for piece, expected_label in (
             ("Queen", "a8 white q"),
@@ -277,3 +274,9 @@ if __name__ == "__main__":
         self.page.get_by_role("button", name="b7 white p", exact=True).wait_for()
         self.page.get_by_role("button", name="a8 black r", exact=True).wait_for()
         self.assertEqual(self.page.get_by_role("dialog", name="Promote pawn").count(), 0)
+
+
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
