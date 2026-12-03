@@ -134,6 +134,9 @@ export default function App() {
       transitionToMode(next);
       return;
     }
+    // History, analysis, and settings are outside online play too. Release
+    // the multiplayer seat before showing any non-play workspace.
+    if (modeRef.current === "online") transitionToMode("local", false);
     setPage(next);
     if (window.location.hash !== `#${next}`) window.location.hash = next;
   }
@@ -144,6 +147,7 @@ export default function App() {
       if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
         transitionToMode(nextPage, false);
       } else {
+        if (modeRef.current === "online") transitionToMode("local", false);
         setPage(nextPage);
       }
     };
