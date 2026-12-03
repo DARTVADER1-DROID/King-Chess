@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
-import type { AnalysisResponse } from "@king-chess/shared";
+import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
 import { apiUrl } from "./lib/api.js";
 import PlayerSettings from "./components/PlayerSettings.js";
 import EvaluationBar from "./components/EvaluationBar.js";
+import PromotionDialog from "./components/PromotionDialog.js";
 import { AI_RATING_OPTIONS } from "./lib/aiRatings.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
@@ -56,6 +57,8 @@ function evaluationBarData(result: AnalysisResponse | null, sideToMove: "w" | "b
   };
 }
 
+type PromotionPiece = NonNullable<SubmitMoveRequest["promotion"]>;
+type PendingPromotion = { from: Square; to: Square; fen: string; gameId: string | null; color: "w" | "b" };
 type AppPage = "ai" | "local" | "online" | "analysis" | "history" | "settings";
 const PAGE_FROM_HASH = (): AppPage => {
   const value = window.location.hash.replace(/^#/, "");
@@ -84,6 +87,7 @@ export default function App() {
   const [fen, setFen] = useState(START_FEN);
   const [localPgn, setLocalPgn] = useState("");
   const [selected, setSelected] = useState<Square | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [depth, setDepth] = useState(15);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
@@ -124,6 +128,7 @@ export default function App() {
     setFen(multiplayer.room?.fen ?? START_FEN);
     setLocalPgn(multiplayer.room?.pgn ?? "");
     setSelected(null);
+    setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
     setPreviewCandidate(null);
@@ -241,6 +246,7 @@ export default function App() {
     setLocalPgn("");
     setLocalResult(null);
     setSelected(null);
+    setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
     setPreviewCandidate(null);
@@ -257,6 +263,7 @@ export default function App() {
     setLocalPgn("");
     setLocalResult(null);
     setSelected(null);
+    setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
     setAiError("");
@@ -314,11 +321,23 @@ export default function App() {
     if (analyzing || previewCandidate !== null) return;
     if (game.isGameOver() || finalResult || !isMyTurn || (mode === "online" && !room) || (room && room.phase !== "active")) return;
     if (selected && legalTargets.includes(square)) {
+      const legalMove = game.moves({ square: selected, verbose: true }).find(move => move.to === square);
+      if (legalMove?.promotion) {
+        setPendingPromotion({
+          from: selected,
+          to: square,
+          fen: game.fen(),
+          gameId: room?.gameId ?? null,
+          color: game.turn()
+        });
+        setSelected(null);
+        return;
+      }
       if (room) {
         multiplayer.submitMove(room.gameId, selected, square);
       } else {
         try {
-          game.move({ from: selected, to: square, promotion: "q" });
+          game.move({ from: selected, to: square });
           setFen(game.fen());
           setLocalPgn(game.pgn());
           setAnalysis(null);
@@ -335,6 +354,38 @@ export default function App() {
     const piece = game.get(square);
     if (piece && piece.color === game.turn() && (!room || piece.color === playerColor)) setSelected(square);
     else setSelected(null);
+  }
+
+  function completePromotion(promotion: PromotionPiece) {
+    const pending = pendingPromotion;
+    if (!pending) return;
+
+    // A room update, reset, or navigation may have changed the position while
+    // the chooser was open. Never submit a move against a stale position.
+    if (game.fen() !== pending.fen || (room?.gameId ?? null) !== pending.gameId) {
+      setPendingPromotion(null);
+      return;
+    }
+
+    if (room) {
+      multiplayer.submitMove(room.gameId, pending.from, pending.to, promotion);
+    } else {
+      try {
+        const next = new Chess();
+        if (localPgn) next.loadPgn(localPgn);
+        else next.load(fen);
+        next.move({ from: pending.from, to: pending.to, promotion });
+        setFen(next.fen());
+        setLocalPgn(next.pgn());
+        setAnalysis(null);
+        setAnalysisError("");
+        setPreviewCandidate(null);
+        setPreviewPly(0);
+      } catch {
+        // The current game remains unchanged if the promotion is no longer legal.
+      }
+    }
+    setPendingPromotion(null);
   }
 
   function undoMove() {
@@ -369,6 +420,7 @@ export default function App() {
       setLocalPgn("");
     }
     setSelected(null);
+    setPendingPromotion(null);
     setLocalResult(null);
     setAnalysis(null);
     setAnalysisError("");
@@ -633,6 +685,11 @@ export default function App() {
         aiRating={aiRating} onAiRatingChange={setAiRating}
         analysisEnabled={analysisEnabled} onAnalysisEnabledChange={setAnalysisEnabled}
         evaluationBarEnabled={evaluationBarEnabled} onEvaluationBarEnabledChange={setEvaluationBarEnabled}
+      />}
+      {pendingPromotion && <PromotionDialog
+        color={pendingPromotion.color}
+        onSelect={completePromotion}
+        onCancel={() => setPendingPromotion(null)}
       />}
       <footer className="app-footer">KING CHESS <span>·</span> Independent play, analysis and review workspaces</footer>
     </main>
