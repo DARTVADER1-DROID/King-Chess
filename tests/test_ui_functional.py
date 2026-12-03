@@ -223,40 +223,52 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                     self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 1)
 
 
-    def test_pawn_promotion_offers_all_pieces_and_undo_restores_pawn(self):
-        for piece, expected_label in (
-            ("Queen", "a8 white q"),
-            ("Rook", "a8 white r"),
-            ("Bishop", "a8 white b"),
-            ("Knight", "a8 white n"),
-        ):
-            with self.subTest(piece=piece):
-                self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
-                moves = (
-                    ("a2 white p", "a4"),
-                    ("h7 black p", "h5"),
-                    ("a4 white p", "a5"),
-                    ("h5 black p", "h4"),
-                    ("a5 white p", "a6"),
-                    ("h4 black p", "h3"),
-                    ("a6 white p", "b7 black p"),
-                    ("h3 black p", "g2 white p"),
-                    ("b7 white p", "a8 black r"),
-                )
-                for source, target in moves:
-                    self.page.get_by_role("button", name=source, exact=True).click()
-                    self.page.get_by_role("button", name=target, exact=True).click()
-                dialog = self.page.get_by_role("dialog", name="Promote pawn")
-                self.assertTrue(dialog.is_visible())
-                self.assertEqual(dialog.get_by_role("button", name="Promote to Queen").count(), 1)
-                self.assertEqual(dialog.get_by_role("button", name="Promote to Rook").count(), 1)
-                self.assertEqual(dialog.get_by_role("button", name="Promote to Bishop").count(), 1)
-                self.assertEqual(dialog.get_by_role("button", name="Promote to Knight").count(), 1)
-                dialog.get_by_role("button", name=f"Promote to {piece}").click()
-                self.page.get_by_role("button", name=expected_label, exact=True).wait_for()
-                self.page.get_by_role("button", name="Undo").click()
-                self.page.get_by_role("button", name="b7 white p", exact=True).wait_for()
-                self.page.get_by_role("button", name="a8 black r", exact=True).wait_for()
+    def _assert_promotion_choice_and_undo(self, piece, expected_label):
+        moves = (
+            ("a2 white p", "a4"),
+            ("h7 black p", "h5"),
+            ("a4 white p", "a5"),
+            ("h5 black p", "h4"),
+            ("a5 white p", "a6"),
+            ("h4 black p", "h3"),
+            ("a6 white p", "b7 black p"),
+            ("h3 black p", "g2 white p"),
+            ("b7 white p", "a8 black r"),
+        )
+        for source, target in moves:
+            self.page.get_by_role("button", name=source, exact=True).click()
+            self.page.get_by_role("button", name=target, exact=True).click()
+
+        dialog = self.page.get_by_role("dialog", name="Promote pawn")
+        self.assertTrue(dialog.is_visible())
+        for option in ("Queen", "Rook", "Bishop", "Knight"):
+            self.assertEqual(
+                dialog.get_by_role("button", name=f"Promote to {option}").count(),
+                1,
+            )
+
+        dialog.get_by_role("button", name=f"Promote to {piece}").click()
+        self.page.get_by_role("button", name=expected_label, exact=True).wait_for()
+        self.page.get_by_role("button", name="Undo").click()
+        self.page.get_by_role("button", name="b7 white p", exact=True).wait_for()
+        self.page.get_by_role("button", name="a8 black r", exact=True).wait_for()
+
+    def test_promotion_to_queen_and_undo(self):
+        self.assertEqual(self.heading(), "Play vs Stockfish.")
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self._assert_promotion_choice_and_undo("Queen", "a8 white q")
+
+    def test_promotion_to_rook_and_undo(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self._assert_promotion_choice_and_undo("Rook", "a8 white r")
+
+    def test_promotion_to_bishop_and_undo(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self._assert_promotion_choice_and_undo("Bishop", "a8 white b")
+
+    def test_promotion_to_knight_and_undo(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self._assert_promotion_choice_and_undo("Knight", "a8 white n")
 
     def test_cancelling_promotion_does_not_change_position(self):
         self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
