@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -108,6 +108,43 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
   const multiplayer = useMultiplayerGame();
+  const analysisRequestIdRef = useRef(0);
+  const analysisRequestRef = useRef<{
+    id: number;
+    fen: string;
+    depth: number;
+    page: AppPage;
+    mode: "ai" | "online" | "local";
+    roomId: string | null;
+    enabled: boolean;
+    controller: AbortController;
+  } | null>(null);
+  const analysisContextRef = useRef({
+    fen, depth, page, mode, roomId: multiplayer.room?.gameId ?? null, enabled: analysisEnabled
+  });
+  analysisContextRef.current = {
+    fen, depth, page, mode, roomId: multiplayer.room?.gameId ?? null, enabled: analysisEnabled
+  };
+
+  useEffect(() => {
+    const request = analysisRequestRef.current;
+    if (!request) return;
+    const current = analysisContextRef.current;
+    if (request.fen !== current.fen || request.depth !== current.depth ||
+        request.page !== current.page || request.mode !== current.mode ||
+        request.roomId !== current.roomId || request.enabled !== current.enabled) {
+      analysisRequestIdRef.current += 1;
+      request.controller.abort();
+      analysisRequestRef.current = null;
+      setAnalyzing(false);
+    }
+  }, [fen, depth, page, mode, multiplayer.room?.gameId, analysisEnabled]);
+
+  useEffect(() => () => {
+    analysisRequestIdRef.current += 1;
+    analysisRequestRef.current?.controller.abort();
+    analysisRequestRef.current = null;
+  }, []);
 
   useEffect(() => { localStorage.setItem("king-chess.player-name", username); }, [username]);
   useEffect(() => { localStorage.setItem("king-chess.ai-rating", aiRating === null ? "max" : String(aiRating)); }, [aiRating]);
@@ -296,24 +333,49 @@ export default function App() {
 
   async function analyzePosition() {
     if (!analysisEnabled) return;
+
+    analysisRequestRef.current?.controller.abort();
+    const id = ++analysisRequestIdRef.current;
+    const controller = new AbortController();
+    const request = {
+      id, fen, depth, page, mode, roomId: room?.gameId ?? null,
+      enabled: analysisEnabled, controller
+    };
+    analysisRequestRef.current = request;
     setAnalyzing(true);
     setAnalysisError("");
     setAnalysis(null);
     setPreviewCandidate(null);
     setPreviewPly(0);
+
+    const isCurrent = () => {
+      const current = analysisContextRef.current;
+      return analysisRequestIdRef.current === id &&
+        current.fen === request.fen && current.depth === request.depth &&
+        current.page === request.page && current.mode === request.mode &&
+        current.roomId === request.roomId && current.enabled === request.enabled;
+    };
+
     try {
       const response = await fetch(apiUrl("/api/analysis"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fen, depth })
+        body: JSON.stringify({ fen: request.fen, depth: request.depth }),
+        signal: controller.signal
       });
       const data = await response.json() as AnalysisResponse | { error?: string };
+      if (!isCurrent()) return;
       if (!response.ok) throw new Error("error" in data && data.error ? data.error : "Analysis request failed.");
       setAnalysis(data as AnalysisResponse);
     } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : "Could not reach the analysis engine.");
+      if (isCurrent() && !(error instanceof Error && error.name === "AbortError")) {
+        setAnalysisError(error instanceof Error ? error.message : "Could not reach the analysis engine.");
+      }
     } finally {
-      setAnalyzing(false);
+      if (analysisRequestIdRef.current === id) {
+        analysisRequestRef.current = null;
+        setAnalyzing(false);
+      }
     }
   }
 
