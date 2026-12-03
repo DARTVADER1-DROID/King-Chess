@@ -256,6 +256,11 @@ export default function App() {
     setCopied(false);
   }
 
+  function clearAnalysisPreview() {
+    setPreviewCandidate(null);
+    setPreviewPly(0);
+  }
+
   function chooseAiSide(color: "w" | "b") {
     setAiColor(color);
     setFlipped(color === "w");
@@ -266,6 +271,7 @@ export default function App() {
     setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
+    clearAnalysisPreview();
     setAiError("");
     setAiRetry(value => value + 1);
   }
