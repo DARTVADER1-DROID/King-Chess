@@ -3,7 +3,8 @@ import { io, type Socket } from "socket.io-client";
 import type {
   ClientToServerEvents,
   GameRoomSnapshot,
-  ServerToClientEvents
+  ServerToClientEvents,
+  SubmitMoveRequest
 } from "@king-chess/shared";
 import { API_BASE_URL } from "../lib/api.js";
 
@@ -77,8 +78,8 @@ export function useMultiplayerGame() {
     socketRef.current?.emit("game:join", { gameId, username });
   }
 
-  function submitMove(gameId: string, from: string, to: string) {
-    socketRef.current?.emit("game:move", { gameId, from, to, promotion: "q" });
+  function submitMove(gameId: string, from: string, to: string, promotion?: NonNullable<SubmitMoveRequest["promotion"]>) {
+    socketRef.current?.emit("game:move", { gameId, from, to, ...(promotion ? { promotion } : {}) });
   }
 
   function offerDraw() { socketRef.current?.emit("game:draw-offer"); }

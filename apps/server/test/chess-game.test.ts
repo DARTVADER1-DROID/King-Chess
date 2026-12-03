@@ -37,3 +37,39 @@ test("reports checkmate after the two-rook ladder", () => {
   assert.equal(game.getStatus(), "checkmate");
   assert.equal(game.isGameOver(), true);
 });
+
+
+test("supports all four white and black promotion choices and restores the pawn on undo", () => {
+  const whitePromotions = ["q", "r", "b", "n"] as const;
+  for (const promotion of whitePromotions) {
+    const game = new ChessGame("7k/P7/8/8/8/8/8/7K w - - 0 1");
+    const move = game.makeMove({ from: "a7", to: "a8", promotion });
+    assert.equal(move.promotion, promotion);
+    assert.equal(game.getPieceAt("a8")?.type, promotion);
+    assert.equal(game.getPieceAt("a8")?.color, "w");
+    assert.equal(game.getPgn().includes(`a8=${promotion.toUpperCase()}`), true);
+    game.undoMove();
+    assert.deepEqual(game.getPieceAt("a7"), { type: "p", color: "w" });
+    assert.equal(game.getPieceAt("a8"), null);
+  }
+
+  for (const promotion of whitePromotions) {
+    const game = new ChessGame("7k/8/8/8/8/8/p7/7K b - - 0 1");
+    const move = game.makeMove({ from: "a2", to: "a1", promotion });
+    assert.equal(move.promotion, promotion);
+    assert.equal(game.getPieceAt("a1")?.type, promotion);
+    assert.equal(game.getPieceAt("a1")?.color, "b");
+    game.undoMove();
+    assert.deepEqual(game.getPieceAt("a2"), { type: "p", color: "b" });
+    assert.equal(game.getPieceAt("a1"), null);
+  }
+});
+
+test("supports capture-promotion and records the captured piece", () => {
+  const game = new ChessGame("r6k/1P6/8/8/8/8/8/7K w - - 0 1");
+  const move = game.makeMove({ from: "b7", to: "a8", promotion: "n" });
+  assert.equal(move.captured, "r");
+  assert.equal(move.promotion, "n");
+  assert.deepEqual(game.getPieceAt("a8"), { type: "n", color: "w" });
+  assert.match(game.getPgn(), /bxa8=N/);
+});
