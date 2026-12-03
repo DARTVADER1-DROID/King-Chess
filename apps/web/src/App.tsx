@@ -209,7 +209,11 @@ export default function App() {
         const result = data as AnalysisResponse;
         if (!result.bestMove) throw new Error("Stockfish did not return a legal move.");
         if (!active) return;
-        const next = new Chess(fen);
+        // Rebuild from the complete game record so the AI move does not
+        // discard the moves that led to the current FEN.
+        const next = new Chess();
+        if (localPgn) next.loadPgn(localPgn);
+        else next.load(fen);
         next.move({
           from: result.bestMove.slice(0, 2),
           to: result.bestMove.slice(2, 4),
@@ -226,7 +230,7 @@ export default function App() {
       })
       .finally(() => { if (active) setAiThinking(false); });
     return () => { active = false; controller.abort(); };
-  }, [page, mode, room, fen, aiRating, aiRetry, aiColor, localResult]);
+  }, [page, mode, room, fen, localPgn, aiRating, aiRetry, aiColor, localResult]);
 
   function changeMode(nextMode: "ai" | "online" | "local") {
     if (nextMode === mode) { navigate(nextMode); return; }
