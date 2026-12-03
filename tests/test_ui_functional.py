@@ -223,6 +223,26 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                     self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 1)
 
 
+    def test_direct_hash_navigation_from_online_to_local_runs_local_workspace(self):
+        self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
+        self.assertEqual(self.heading(), "Play online.")
+        self.page.evaluate("window.location.hash = '#local'")
+        self.page.wait_for_function("location.hash === '#local'")
+        self.assertEqual(self.heading(), "Local match.")
+        self.assertEqual(self.page.locator(".multiplayer-panel").count(), 0)
+
+        self.page.get_by_role("button", name="e2 white p", exact=True).click()
+        self.page.get_by_role("button", name="e4", exact=True).click()
+        self.page.get_by_role("button", name="e4 white p", exact=True).wait_for()
+
+        # Back/forward transitions must use the same mode transition path.
+        self.page.go_back()
+        self.page.wait_for_function("location.hash === '#online'")
+        self.assertEqual(self.heading(), "Play online.")
+        self.page.go_forward()
+        self.page.wait_for_function("location.hash === '#local'")
+        self.assertEqual(self.heading(), "Local match.")
+
     def _assert_promotion_choice_and_undo(self, piece, expected_label):
         moves = (
             ("a2 white p", "a4"),
