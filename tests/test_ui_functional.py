@@ -258,7 +258,7 @@ if __name__ == "__main__":
                 dialog.get_by_role("button", name=f"Promote to {piece}").click()
                 self.page.get_by_role("button", name=expected_label, exact=True).wait_for()
                 self.page.get_by_role("button", name="Undo").click()
-                self.page.get_by_role("button", name="a7 white p", exact=True).wait_for()
+                self.page.get_by_role("button", name="b7 white p", exact=True).wait_for()
                 self.page.get_by_role("button", name="a8 black r", exact=True).wait_for()
 
     def test_cancelling_promotion_does_not_change_position(self):
