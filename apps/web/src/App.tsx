@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -68,22 +68,6 @@ const PAGE_FROM_HASH = (): AppPage => {
 export default function App() {
   const [page, setPage] = useState<AppPage>(PAGE_FROM_HASH);
   const [mode, setMode] = useState<"ai" | "online" | "local">(() => PAGE_FROM_HASH() === "online" ? "online" : PAGE_FROM_HASH() === "ai" ? "ai" : "local");
-  const navigate = (next: AppPage) => { window.location.hash = next; setPage(next); };
-  useEffect(() => {
-    const sync = () => {
-      const nextPage = PAGE_FROM_HASH();
-      setPage(nextPage);
-
-      // Deep links and browser history navigation must keep the active game
-      // mode aligned with the play workspace. Otherwise #local can render the
-      // local page while playSquare still applies AI-mode turn rules.
-      if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
-        setMode(nextPage);
-      }
-    };
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
   const [fen, setFen] = useState(START_FEN);
   const [localPgn, setLocalPgn] = useState("");
   const [selected, setSelected] = useState<Square | null>(null);
@@ -108,6 +92,64 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
   const multiplayer = useMultiplayerGame();
+  const modeRef = useRef(mode);
+  const roomRef = useRef(multiplayer.room);
+  modeRef.current = mode;
+  roomRef.current = multiplayer.room;
+
+  function transitionToMode(nextMode: "ai" | "online" | "local", updateHash = true) {
+    const previousMode = modeRef.current;
+    if (previousMode === nextMode) {
+      setPage(nextMode);
+      if (updateHash && window.location.hash !== `#${nextMode}`) window.location.hash = nextMode;
+      return;
+    }
+
+    // Leaving the online play mode must release the server-side seat even
+    // when the transition originated from browser history or a deep link.
+    if (previousMode === "online" && nextMode !== "online" && roomRef.current) {
+      multiplayer.leaveGame();
+    }
+
+    modeRef.current = nextMode;
+    setMode(nextMode);
+    setPage(nextMode);
+    if (updateHash && window.location.hash !== `#${nextMode}`) window.location.hash = nextMode;
+    setFen(START_FEN);
+    setLocalPgn("");
+    setLocalResult(null);
+    setSelected(null);
+    setPendingPromotion(null);
+    setAnalysis(null);
+    setAnalysisError("");
+    setPreviewCandidate(null);
+    setPreviewPly(0);
+    setAiThinking(false);
+    setAiError("");
+    setCopied(false);
+  }
+
+  function navigate(next: AppPage) {
+    if (next === "ai" || next === "local" || next === "online") {
+      transitionToMode(next);
+      return;
+    }
+    setPage(next);
+    if (window.location.hash !== `#${next}`) window.location.hash = next;
+  }
+
+  useEffect(() => {
+    const sync = () => {
+      const nextPage = PAGE_FROM_HASH();
+      if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
+        transitionToMode(nextPage, false);
+      } else {
+        setPage(nextPage);
+      }
+    };
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   useEffect(() => { localStorage.setItem("king-chess.player-name", username); }, [username]);
   useEffect(() => { localStorage.setItem("king-chess.ai-rating", aiRating === null ? "max" : String(aiRating)); }, [aiRating]);
@@ -238,22 +280,7 @@ export default function App() {
   }, [page, mode, room, fen, localPgn, aiRating, aiRetry, aiColor, localResult]);
 
   function changeMode(nextMode: "ai" | "online" | "local") {
-    if (nextMode === mode) { navigate(nextMode); return; }
-    if (room) multiplayer.leaveGame();
-    setMode(nextMode);
-    navigate(nextMode);
-    setFen(START_FEN);
-    setLocalPgn("");
-    setLocalResult(null);
-    setSelected(null);
-    setPendingPromotion(null);
-    setAnalysis(null);
-    setAnalysisError("");
-    setPreviewCandidate(null);
-    setPreviewPly(0);
-    setAiThinking(false);
-    setAiError("");
-    setCopied(false);
+    transitionToMode(nextMode);
   }
 
   function chooseAiSide(color: "w" | "b") {
