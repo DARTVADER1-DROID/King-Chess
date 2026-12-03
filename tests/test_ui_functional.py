@@ -226,6 +226,11 @@ class WorkspaceFunctionalTests(unittest.TestCase):
     def test_direct_hash_navigation_from_online_to_local_runs_local_workspace(self):
         self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
         self.assertEqual(self.heading(), "Play online.")
+
+        # Leaving online for a non-play workspace must also exit online mode.
+        self.page.evaluate("window.location.hash = '#history'")
+        self.page.wait_for_function("location.hash === '#history'")
+        self.assertEqual(self.heading(), "Move history.")
         self.page.evaluate("window.location.hash = '#local'")
         self.page.wait_for_function("location.hash === '#local'")
         self.assertEqual(self.heading(), "Local match.")
