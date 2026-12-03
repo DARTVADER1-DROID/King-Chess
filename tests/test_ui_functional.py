@@ -223,6 +223,44 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                     self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 1)
 
 
+    def test_switching_ai_side_exits_variation_preview_and_unlocks_board(self):
+        result = {
+            "bestMove": "e7e5",
+            "score": {"kind": "centipawns", "value": 20, "perspective": "side-to-move"},
+            "depth": 15,
+            "nodes": 100,
+            "timeMs": 10,
+            "principalVariation": ["e2e4", "e7e5"],
+            "lines": [{
+                "rank": 1,
+                "move": "e2e4",
+                "score": {"kind": "centipawns", "value": 20, "perspective": "side-to-move"},
+                "depth": 15,
+                "nodes": 100,
+                "timeMs": 10,
+                "moves": ["e2e4", "e7e5"],
+            }],
+        }
+        self.page.route(
+            "**/api/analysis",
+            lambda route: route.fulfill(status=200, content_type="application/json", body=__import__("json").dumps(result)),
+        )
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        self.page.get_by_role("button", name="Analyse position").click()
+        self.page.locator(".candidate-row").wait_for(state="visible", timeout=5000)
+        self.page.locator(".candidate-row").click()
+        self.assertTrue(self.page.locator(".variation-preview").is_visible())
+
+        self.page.get_by_role("button", name="Play vs AI").click()
+        self.page.get_by_role("button", name="White", exact=True).click()
+        self.assertEqual(self.page.locator(".variation-preview").count(), 0)
+
+        # Human is White after this selection; the board must no longer be
+        # blocked by the stale previewCandidate value.
+        self.page.get_by_role("button", name="e2 white p", exact=True).click()
+        self.page.get_by_role("button", name="e4", exact=True).click()
+        self.page.get_by_role("button", name="e4 white p", exact=True).wait_for()
+
     def _assert_promotion_choice_and_undo(self, piece, expected_label):
         moves = (
             ("a2 white p", "a4"),
