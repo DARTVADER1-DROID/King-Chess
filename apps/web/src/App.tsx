@@ -339,16 +339,24 @@ export default function App() {
 
   function undoMove() {
     if (room) return;
-    const previous = new Chess(fen);
-    if (previous.undo()) {
-      if (mode === "ai" && previous.turn() === "b" && previous.undo()) { /* Undo the AI reply and human move together. */ }
-      setFen(previous.fen());
-      setLocalPgn(previous.pgn());
-      setSelected(null);
-      setAnalysis(null);
-      setPreviewCandidate(null);
-      setPreviewPly(0);
-    }
+
+    // FEN only describes a position; PGN preserves the move stack required by undo().
+    const previous = new Chess();
+    if (localPgn) previous.loadPgn(localPgn);
+    else previous.load(fen);
+
+    if (!previous.undo()) return;
+
+    // In AI games, undo the AI reply and the player's move as one turn.
+    if (mode === "ai" && previous.turn() === "b") previous.undo();
+
+    setFen(previous.fen());
+    setLocalPgn(previous.pgn());
+    setSelected(null);
+    setAnalysis(null);
+    setAnalysisError("");
+    setPreviewCandidate(null);
+    setPreviewPly(0);
   }
 
   function resetGame() {
