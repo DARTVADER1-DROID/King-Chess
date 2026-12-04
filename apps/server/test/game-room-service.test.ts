@@ -140,3 +140,42 @@ test("supports draw offers, declines, acceptance and resignation", async () => {
   assert.equal(resigned.result, "white-resigned");
   assert.equal(resigned.phase, "finished");
 });
+
+
+test("rejects resignation before a second player joins and rejects joining finished rooms", async () => {
+  const io = new FakeIo();
+  const service = new GameRoomService(io as never);
+  const white = io.createSocket("white-before-start");
+  const black = io.createSocket("black-after-start");
+  const observer = io.createSocket("late-joiner");
+  service.attach(white as never);
+  service.attach(black as never);
+  service.attach(observer as never);
+
+  const createdEvent = once(white, "game:created");
+  white.emit("game:create", { username: "Alice" });
+  const [created] = await createdEvent;
+
+  const resignError = once(white, "game:error");
+  white.emit("game:resign");
+  const [resignFailure] = await resignError;
+  assert.equal(resignFailure.code, "CANNOT_RESIGN");
+
+  const joinedEvent = once(black, "game:joined");
+  black.emit("game:join", { gameId: created.gameId, username: "Bob" });
+  await joinedEvent;
+
+  const drawOffer = once(black, "game:state");
+  white.emit("game:draw-offer");
+  await drawOffer;
+  const drawAccepted = once(white, "game:state");
+  black.emit("game:draw-response", { accept: true });
+  const [finished] = await drawAccepted;
+  assert.equal(finished.phase, "finished");
+  assert.equal(finished.result, "draw");
+
+  const joinError = once(observer, "game:error");
+  observer.emit("game:join", { gameId: created.gameId, username: "Charlie" });
+  const [joinFailure] = await joinError;
+  assert.equal(joinFailure.code, "GAME_ALREADY_FINISHED");
+});
