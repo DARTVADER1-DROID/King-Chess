@@ -5,6 +5,7 @@ type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnec
 type Props = {
   connectionStatus: ConnectionStatus;
   connected: boolean;
+  pendingAction: "create" | "join" | null;
   room: GameRoomSnapshot | null;
   error: string;
   username: string;
@@ -22,7 +23,7 @@ const connectionCopy: Record<ConnectionStatus, string> = {
 };
 
 export default function OnlineWorkspace({
-  connectionStatus, connected, room, error, username,
+  connectionStatus, connected, pendingAction, room, error, username,
   onUsernameChange, onCreateGame, onJoinGame, onLeaveGame
 }: Props) {
   const [inviteCode, setInviteCode] = useState("");
@@ -84,7 +85,7 @@ export default function OnlineWorkspace({
           {room.phase === "active" && <p className="multiplayer-note">Both players are connected. Moves and results are confirmed by the game server.</p>}
           {room.phase === "finished" && <p className="multiplayer-note">This room has finished. Leave the room to create or join another game.</p>}
           <div className="room-actions">
-            <button className="lobby-button" type="button" onClick={() => void copyInviteCode}>{copied ? "Copied" : "Copy invite code"}</button>
+            <button className="lobby-button" type="button" onClick={() => void copyInviteCode()}>{copied ? "Copied" : "Copy invite code"}</button>
             <button className="lobby-button secondary" type="button" onClick={onLeaveGame}>Leave game</button>
           </div>
           {copyError && <p className="multiplayer-error" role="alert">{copyError}</p>}
@@ -102,8 +103,8 @@ export default function OnlineWorkspace({
           </label>
           <div className="lobby-actions">
             <button className="lobby-button" type="button" onClick={onCreateGame}
-              disabled={!connected || !username.trim()}>
-              Create room
+              disabled={!connected || !username.trim() || pendingAction !== null}>
+              {pendingAction === "create" ? "Creating room…" : "Create room"}
             </button>
             <span className="lobby-or" aria-hidden="true">OR</span>
             <form className="join-form" onSubmit={submitJoin}>
@@ -112,7 +113,7 @@ export default function OnlineWorkspace({
                 onChange={event => setInviteCode(event.target.value)}
                 placeholder="Paste invite code" autoComplete="off" spellCheck={false} />
               <button className="lobby-button secondary" type="submit"
-                disabled={!connected || !username.trim() || !inviteCode.trim()}>Join room</button>
+                disabled={!connected || !username.trim() || !inviteCode.trim() || pendingAction !== null}>{pendingAction === "join" ? "Joining room…" : "Join room"}</button>
             </form>
           </div>
         </div>
