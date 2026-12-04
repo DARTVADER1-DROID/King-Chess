@@ -38,6 +38,13 @@ test("builds Stockfish Elo-limited UCI commands for a selected rating", () => {
   ]);
 });
 
+test("disables Elo limiting and applies Skill Level for beginner opponents", () => {
+  assert.deepEqual(buildUciStrengthCommands(undefined, 3), [
+    "setoption name UCI_LimitStrength value false",
+    "setoption name Skill Level value 3"
+  ]);
+});
+
 test("disables Elo limiting for unrestricted maximum strength", () => {
   assert.deepEqual(buildUciStrengthCommands(), [
     "setoption name UCI_LimitStrength value false"
