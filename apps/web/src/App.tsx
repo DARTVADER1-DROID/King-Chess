@@ -16,7 +16,6 @@ import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
-const START_FEN = new Chess().fen();
 const DEPTHS = [
   { value: 5, label: "Quick" },
   { value: 10, label: "Standard" },
