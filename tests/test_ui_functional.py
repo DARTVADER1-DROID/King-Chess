@@ -439,6 +439,34 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         self.page.get_by_role("button", name="e4", exact=True).click()
         self.page.get_by_role("button", name="e4 white p", exact=True).wait_for()
 
+    def test_manual_analysis_is_cancelled_when_workspace_changes(self):
+        pending_routes = []
+        self.page.route("**/api/analysis", lambda route: pending_routes.append(route))
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        with self.page.expect_request("**/api/analysis", timeout=5000):
+            self.page.get_by_role("button", name="Analyse position").click()
+        self.assertEqual(len(pending_routes), 1)
+        self.assertTrue(self.page.get_by_role("button", name="Analysing…").is_visible())
+
+        # Changing workspace invalidates and aborts the pending manual request.
+        self.page.get_by_role("button", name="Play vs AI").click()
+        self.page.get_by_role("button", name="Black", exact=True).click()
+        self.assertEqual(self.heading(), "Play vs Stockfish.")
+        self.assertEqual(self.page.locator(".analysis-result").count(), 0)
+        self.assertEqual(self.page.get_by_role("button", name="Analysing…").count(), 0)
+
+        # A late completion must not restore results from the old workspace.
+        try:
+            pending_routes[0].fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"bestMove":"e2e4","score":{"kind":"centipawns","value":30,"perspective":"side-to-move"},"depth":15,"nodes":100,"timeMs":10,"principalVariation":["e2e4"],"lines":[]}',
+            )
+        except Exception:
+            # The browser may already have closed the intercepted request on abort.
+            pass
+        self.assertEqual(self.page.locator(".analysis-result").count(), 0)
+
     def _assert_promotion_choice_and_undo(self, piece, expected_label):
         moves = (
             ("a2 white p", "a4"),
