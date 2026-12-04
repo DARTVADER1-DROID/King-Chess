@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "refactor/**", "optimize/**"]
+    branches: ["main", "refactor/**", "optimize/**", "feat/**"]
   pull_request:
-    branches: ["main", "feat/phase0-frontend-foundation"]
+    branches: ["main", "feat/phase0-frontend-foundation", "feat/phase1-app-shell-navigation"]
 
 jobs:
   verify:
@@ -40,7 +40,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase1-workspace-visual-baseline-${{ github.run_number }}
+          name: phase2-shared-board-visual-baseline-${{ github.run_number }}
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14
