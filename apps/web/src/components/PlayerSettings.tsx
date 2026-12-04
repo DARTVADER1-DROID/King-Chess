@@ -36,12 +36,12 @@ export default function PlayerSettings(props: PlayerSettingsProps) {
           </select>
         </label>
         <label className="settings-field">
-          <span>DEFAULT BOT RATING</span>
+          <span>DEFAULT BOT DIFFICULTY</span>
           <select value={props.aiRating ?? "max"} onChange={event => props.onAiRatingChange(event.target.value === "max" ? null : Number(event.target.value))}>
             {AI_RATING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             <option value="max">Maximum · unrestricted</option>
           </select>
-          <small>Stockfish UCI_Elo strength limiting; rated presets begin at 1320 Elo.</small>
+          <small>Beginner presets use Stockfish Skill Level; stronger presets use UCI_Elo.</small>
         </label>
       </div>
       <div className="settings-preference">

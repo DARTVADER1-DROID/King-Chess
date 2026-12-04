@@ -38,6 +38,28 @@ test("forwards a supported Elo target to Stockfish", async () => {
   assert.equal(received, 1900);
 });
 
+test("forwards a beginner Stockfish skill level", async () => {
+  let receivedSkillLevel: number | undefined;
+  const engine: ChessEngine = {
+    async analyze(fen, depth, multiPv, elo, signal, moveTimeMs, skillLevel) {
+      receivedSkillLevel = skillLevel;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: ["e2e4"], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  await service.analyze({ fen: START_FEN, depth: 22, multiPv: 1, skillLevel: 3, moveTimeMs: 180 });
+  assert.equal(receivedSkillLevel, 3);
+});
+
+test("rejects invalid skill levels and mutually exclusive strength settings", async () => {
+  const service = new AnalysisService(fakeEngine);
+  for (const skillLevel of [-1, 21, 1.5, "3", null]) {
+    await assert.rejects(() => service.analyze({ fen: START_FEN, skillLevel }), AnalysisInputError, String(skillLevel));
+  }
+  await assert.rejects(() => service.analyze({ fen: START_FEN, elo: 1500, skillLevel: 3 }), AnalysisInputError);
+});
+
 test("rejects Elo values outside Stockfish supported bounds", async () => {
   const service = new AnalysisService(fakeEngine);
   const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

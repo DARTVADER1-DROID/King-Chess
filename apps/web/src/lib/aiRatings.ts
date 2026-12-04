@@ -1,4 +1,9 @@
 export const AI_RATING_OPTIONS = [
+  { value: 400, label: "Very easy · Skill 0" },
+  { value: 600, label: "Easy · Skill 3" },
+  { value: 800, label: "Beginner · Skill 6" },
+  { value: 1000, label: "Casual · Skill 9" },
+  { value: 1200, label: "Intermediate · Skill 12" },
   { value: 1320, label: "1320 · Beginner" },
   { value: 1500, label: "1500 · Casual" },
   { value: 1700, label: "1700 · Club" },
@@ -14,6 +19,11 @@ export type AiRating = (typeof AI_RATING_OPTIONS)[number]["value"] | null;
 
 /** Bounded per-move Stockfish budgets; Elo still controls playing strength. */
 const AI_MOVE_TIME_BUDGETS: Record<number, number> = {
+  400: 150,
+  600: 180,
+  800: 220,
+  1000: 260,
+  1200: 300,
   1320: 200,
   1500: 350,
   1700: 500,
@@ -24,6 +34,20 @@ const AI_MOVE_TIME_BUDGETS: Record<number, number> = {
   2800: 2500,
   3100: 2500
 };
+
+const AI_SKILL_LEVELS: Record<number, number> = {
+  400: 0,
+  600: 3,
+  800: 6,
+  1000: 9,
+  1200: 12
+};
+
+export function getAiStrengthSettings(rating: number | null): { elo?: number; skillLevel?: number } {
+  if (rating === null) return {};
+  const skillLevel = AI_SKILL_LEVELS[rating];
+  return skillLevel === undefined ? { elo: rating } : { skillLevel };
+}
 
 export function getAiMoveTimeMs(rating: number | null): number {
   return rating === null ? 2500 : AI_MOVE_TIME_BUDGETS[rating] ?? 350;

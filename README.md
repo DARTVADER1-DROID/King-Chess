@@ -4,7 +4,7 @@ King Chess is a browser-based chess application with three play modes, Stockfish
 
 ## Features
 
-- **AI game:** Play Stockfish as White or Black. Select a target engine rating using Stockfish UCI strength limiting (1320–3100 Elo presets) or choose unrestricted maximum strength. The selected rating is a Stockfish target, not a promise of tournament-calibrated playing performance.
+- **AI game:** Play Stockfish as White or Black. Choose from five beginner-friendly Stockfish Skill Level presets (0–12), supported UCI Elo presets (1320–3100), or unrestricted maximum strength. Skill Level presets are engine difficulty controls, not calibrated Elo ratings. The selected rating is a Stockfish target, not a promise of tournament-calibrated playing performance.
 - **Online multiplayer:** Create an invite room and share its code. The first player is White and the second is Black. The server validates every move and broadcasts authoritative game state.
 - **Local multiplayer:** Two players share one browser/device.
 - **Analysis:** Optional in every mode. Request a Stockfish analysis with up to three candidate lines, evaluations, principal variation, nodes and engine time. Candidate lines can be previewed without changing the actual game.
@@ -113,8 +113,9 @@ Request:
 
 - `fen` is required and must describe a valid, non-terminal chess position.
 - `depth` is optional; defaults to 15 and must be an integer from 1 through 22. Manual analysis uses this depth.
-- `moveTimeMs` is optional; when supplied, Stockfish uses UCI `go movetime` instead of a fixed depth. It must be an integer from 100 through 5000 ms. AI opponent moves use difficulty-specific budgets from 200 through 2500 ms; manual analysis does not send this field.
-- `elo` optionally applies Stockfish UCI strength limiting; it does not replace the search-time budget.
+- `moveTimeMs` is optional; when supplied, Stockfish uses UCI `go movetime` instead of a fixed depth. It must be an integer from 100 through 5000 ms. AI opponent moves use difficulty-specific budgets from 150 through 2500 ms; manual analysis does not send this field.
+- `elo` optionally applies Stockfish UCI strength limiting (1320–3190); it does not replace the search-time budget.
+- `skillLevel` optionally selects Stockfish Skill Level 0–20 for beginner presets. It cannot be supplied together with `elo`.
 - `multiPv` optionally selects one through five candidate lines; manual analysis defaults to three and AI moves request one.
 - Response includes the normalized FEN, best move, score, completed depth, nodes, elapsed engine time, principal variation and candidate lines.
 - Scores are expressed from the **side-to-move perspective**.
