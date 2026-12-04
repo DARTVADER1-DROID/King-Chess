@@ -6,6 +6,8 @@ This checklist assesses the current King Chess implementation and its release co
 
 ## Verified in repository / CI
 
+Phase 7 CI run [#301](https://github.com/DARTVADER1-DROID/King-Chess/actions/runs/47280825258) passed. The production dependency audit reported no known vulnerabilities after pinning transitive `ws` to 8.23.1; the previously detected advisory is [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+
 - TypeScript strict mode is enabled.
 - CI runs typecheck, production build, Node tests, Python contract/browser tests and a Stockfish benchmark.
 - Docker uses a multi-stage build and runs the API as non-root `appuser`.
