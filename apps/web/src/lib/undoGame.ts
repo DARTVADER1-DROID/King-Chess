@@ -19,5 +19,5 @@ export function undoLastTurn(pgn: string, fen: string, mode: GameMode, aiColor: 
   if (!previous.undo()) return null;
   if (mode === "ai" && previous.turn() === aiColor) previous.undo();
 
-  return { fen: previous.fen(), pgn: previous.pgn() };
+  return { fen: previous.fen(), pgn: previous.history().length === 0 ? "" : previous.pgn() };
 }
