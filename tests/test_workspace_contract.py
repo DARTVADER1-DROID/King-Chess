@@ -12,6 +12,7 @@ SHELL = (ROOT / "apps/web/src/components/AppShell.tsx").read_text(encoding="utf-
 HOOK = (ROOT / "apps/web/src/hooks/useAppNavigation.ts").read_text(encoding="utf-8")
 ONLINE = (ROOT / "apps/web/src/components/OnlineWorkspace.tsx").read_text(encoding="utf-8")
 MULTIPLAYER_HOOK = (ROOT / "apps/web/src/hooks/useMultiplayerGame.ts").read_text(encoding="utf-8")
+AI_RATINGS = (ROOT / "apps/web/src/lib/aiRatings.ts").read_text(encoding="utf-8")
 
 
 class WorkspaceContractTests(unittest.TestCase):
@@ -113,8 +114,14 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
         coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
         self.assertIn('enabled: page === "ai" && mode === "ai"', APP)
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
+        self.assertIn('getAiMoveTimeMs', coordinator)
         self.assertIn("AI_RATING_OPTIONS", APP)
+
+    def test_ai_difficulty_maps_to_bounded_time_budgets(self):
+        for rating, budget in ((1320, 200), (1500, 350), (1700, 500), (1900, 800), (2100, 1200), (2300, 1800), (2500, 2500), (2800, 2500), (3100, 2500)):
+            self.assertRegex(AI_RATINGS, rf"\b{rating}\s*:\s*{budget}\b")
+        self.assertIn("rating === null ? 2500", AI_RATINGS)
 
     def test_analysis_and_evaluation_components_remain_separate(self):
         self.assertIn('import EvaluationBar from "./components/EvaluationBar.js"', APP)
@@ -192,7 +199,7 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_ai_request_lifecycle_is_isolated_from_app_composition(self):
         coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
         self.assertIn('fetch(apiUrl("/api/analysis")', coordinator)
-        self.assertIn('depth: 22, multiPv: 1', coordinator)
+        self.assertIn('depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1', coordinator)
         self.assertIn('setRetryCount(count => count + 1)', coordinator)
         self.assertIn('controller.abort()', coordinator)
         self.assertIn("result.bestMove.slice(0, 2) as Square", coordinator)

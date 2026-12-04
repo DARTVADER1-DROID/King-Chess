@@ -112,7 +112,10 @@ Request:
 ```
 
 - `fen` is required and must describe a valid, non-terminal chess position.
-- `depth` is optional; defaults to 15 and must be an integer from 1 through 22.
+- `depth` is optional; defaults to 15 and must be an integer from 1 through 22. Manual analysis uses this depth.
+- `moveTimeMs` is optional; when supplied, Stockfish uses UCI `go movetime` instead of a fixed depth. It must be an integer from 100 through 5000 ms. AI opponent moves use difficulty-specific budgets from 200 through 2500 ms; manual analysis does not send this field.
+- `elo` optionally applies Stockfish UCI strength limiting; it does not replace the search-time budget.
+- `multiPv` optionally selects one through five candidate lines; manual analysis defaults to three and AI moves request one.
 - Response includes the normalized FEN, best move, score, completed depth, nodes, elapsed engine time, principal variation and candidate lines.
 - Scores are expressed from the **side-to-move perspective**.
 - Invalid input returns HTTP 400. Engine failures return HTTP 503.

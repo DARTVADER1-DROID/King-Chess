@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildUciStrengthCommands, parseUciInfo } from "../src/infrastructure/engine/UciStockfishEngine.js";
+import { buildUciSearchCommand, buildUciStrengthCommands, parseUciInfo } from "../src/infrastructure/engine/UciStockfishEngine.js";
 
 test("parses centipawn search information and principal variation", () => {
   assert.deepEqual(parseUciInfo("info depth 18 seldepth 25 score cp 34 nodes 123456 time 987 pv e2e4 e7e5 g1f3"), {
@@ -24,6 +24,11 @@ test("parses MultiPV rank and its independent candidate line", () => {
     score: { kind: "centipawns", value: -12, perspective: "side-to-move" },
     principalVariation: ["d2d4", "d7d5"]
   });
+});
+
+test("uses a bounded movetime command for AI turns and preserves depth searches for analysis", () => {
+  assert.equal(buildUciSearchCommand(22, 350), "go movetime 350");
+  assert.equal(buildUciSearchCommand(15), "go depth 15");
 });
 
 test("builds Stockfish Elo-limited UCI commands for a selected rating", () => {

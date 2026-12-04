@@ -39,6 +39,10 @@ export function parseUciInfo(line: string): UciInfo | null {
   return Object.keys(result).length ? result : null;
 }
 
+export function buildUciSearchCommand(depth: number, moveTimeMs?: number): string {
+  return moveTimeMs === undefined ? `go depth ${depth}` : `go movetime ${moveTimeMs}`;
+}
+
 export function buildUciStrengthCommands(elo?: number): string[] {
   if (elo === undefined) return ["setoption name UCI_LimitStrength value false"];
   return [
@@ -139,7 +143,7 @@ export class UciStockfishEngine implements ChessEngine {
     return response;
   }
 
-  async analyze(fen: string, depth: number, multiPv = 3, elo?: number, signal?: AbortSignal): Promise<EngineAnalysis> {
+  async analyze(fen: string, depth: number, multiPv = 3, elo?: number, signal?: AbortSignal, moveTimeMs?: number): Promise<EngineAnalysis> {
     if (signal?.aborted) throw createAbortError();
     if (this.busy) throw new Error("The analysis engine is busy. Retry shortly.");
     this.busy = true;
@@ -160,7 +164,7 @@ export class UciStockfishEngine implements ChessEngine {
         try { this.child?.stdin.write("stop\n"); } catch { /* engine already exited */ }
       };
       signal?.addEventListener("abort", stopSearch, { once: true });
-      this.child.stdin.write("go depth " + depth + "\n");
+      this.child.stdin.write(buildUciSearchCommand(depth, moveTimeMs) + "\n");
       let bestLine: string;
       try {
         bestLine = await response;

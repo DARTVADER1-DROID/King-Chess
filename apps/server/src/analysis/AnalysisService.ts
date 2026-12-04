@@ -14,6 +14,8 @@ const DEFAULT_MULTIPV = 3;
 const MIN_MULTIPV = 1;
 const MAX_MULTIPV = 5;
 const MAX_PENDING_ANALYSES = 4;
+const MIN_MOVE_TIME_MS = 100;
+const MAX_MOVE_TIME_MS = 5000;
 
 function createAbortError(): Error {
   const error = new Error("Analysis request was cancelled.");
@@ -51,6 +53,7 @@ export class AnalysisService {
     const depth = body.depth ?? 15;
     const elo = body.elo;
     const multiPv = body.multiPv === undefined ? DEFAULT_MULTIPV : body.multiPv;
+    const moveTimeMs = body.moveTimeMs;
     if (!Number.isInteger(depth) || depth < MIN_DEPTH || depth > MAX_DEPTH) {
       throw new AnalysisInputError("Depth must be an integer between 1 and 22.");
     }
@@ -60,6 +63,9 @@ export class AnalysisService {
     if (!Number.isInteger(multiPv) || multiPv < MIN_MULTIPV || multiPv > MAX_MULTIPV) {
       throw new AnalysisInputError("MultiPV must be an integer between 1 and 5.");
     }
+    if (moveTimeMs !== undefined && (!Number.isInteger(moveTimeMs) || moveTimeMs < MIN_MOVE_TIME_MS || moveTimeMs > MAX_MOVE_TIME_MS)) {
+      throw new AnalysisInputError("Move time must be an integer between 100 and 5000 milliseconds.");
+    }
 
     let chess: Chess;
     try { chess = new Chess(body.fen); }
@@ -68,12 +74,8 @@ export class AnalysisService {
     if (chess.isGameOver()) throw new AnalysisInputError("This position is already terminal.");
 
     try {
-      const result = await this.enqueue(() => {
-        if (signal) return this.engine.analyze(fen, depth, multiPv, elo, signal);
-        return elo === undefined
-          ? this.engine.analyze(fen, depth, multiPv)
-          : this.engine.analyze(fen, depth, multiPv, elo);
-      }, signal);
+      const result = await this.enqueue(() =>
+        this.engine.analyze(fen, depth, multiPv, elo, signal, moveTimeMs), signal);
       return { fen, ...result };
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
