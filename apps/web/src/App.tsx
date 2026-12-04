@@ -16,7 +16,6 @@ import { useAppNavigation } from "./hooks/useAppNavigation.js";
 import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
 
-const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const ARROW_COLORS = ["#16a34a", "#d69e2e", "#e07a36"];
 const DEPTHS = [
   { value: 5, label: "Quick" },
@@ -154,8 +153,6 @@ export default function App() {
   }, [fen, localPgn, multiplayer.room?.pgn, analysis, previewCandidate, previewPly]);
 
   const evaluation = evaluationBarData(analysis, game.turn());
-  const boardRanks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
-  const boardFiles = flipped ? [...FILES].reverse() : FILES;
   const history = game.history();
   const boardHistory = boardGame.history({ verbose: true });
   const boardLastMove = boardHistory[boardHistory.length - 1];
