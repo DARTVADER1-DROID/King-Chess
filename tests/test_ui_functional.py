@@ -290,7 +290,9 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         depth.click()
         self.assertEqual(depth.get_attribute("aria-pressed"), "true")
         self.page.get_by_role("button", name="Analyse position").click()
-        self.assertTrue(self.page.get_by_role("alert").filter(has_text="Engine unavailable").is_visible())
+        alert = self.page.get_by_role("alert")
+        alert.wait_for(state="visible", timeout=5000)
+        self.assertIn("Engine unavailable", alert.inner_text())
 
     def test_history_hides_board_but_retains_move_list_workspace(self):
         self.page.goto(f"{BASE_URL}/#history", wait_until="networkidle")
