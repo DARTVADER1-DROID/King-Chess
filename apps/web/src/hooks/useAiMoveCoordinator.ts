@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AnalysisResponse } from "@king-chess/shared";
+import type { Square } from "chess.js";
 import { apiUrl } from "../lib/api.js";
 
 type AiMoveCoordinatorOptions = {
@@ -9,7 +10,7 @@ type AiMoveCoordinatorOptions = {
   elo: number | null;
   generation: number;
   isCurrentGeneration: (generation: number) => boolean;
-  onMove: (intent: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => void;
+  onMove: (intent: { from: Square; to: Square; promotion?: "q" | "r" | "b" | "n" }) => void;
 };
 
 /** Owns Stockfish move requests, cancellation, retry and stale-session protection. */
@@ -48,8 +49,8 @@ export function useAiMoveCoordinator({
           throw new Error("Stockfish returned an invalid move.");
         }
         const intent = {
-          from: result.bestMove.slice(0, 2),
-          to: result.bestMove.slice(2, 4),
+          from: result.bestMove.slice(0, 2) as Square,
+          to: result.bestMove.slice(2, 4) as Square,
           ...(result.bestMove[4] ? { promotion: result.bestMove[4] as "q" | "r" | "b" | "n" } : {})
         };
         if (active && isCurrentGeneration(generation)) onMove(intent);

@@ -160,7 +160,7 @@ export default function App() {
   const boardHistory = boardGame.history({ verbose: true });
   const boardLastMove = boardHistory[boardHistory.length - 1];
   const room = multiplayer.room;
-  const commitAiMove = useCallback((intent: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
+  const commitAiMove = useCallback((intent: { from: Square; to: Square; promotion?: "q" | "r" | "b" | "n" }) => {
     session.applyMove(intent);
     setAnalysis(null);
     setPreviewCandidate(null);

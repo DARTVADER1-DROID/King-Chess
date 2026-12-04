@@ -1,4 +1,4 @@
-import { Chess } from "chess.js";
+import { Chess, type Square } from "chess.js";
 
 export type LocalGameResult = "draw" | "white-resigned" | "black-resigned" | null;
 export interface GameSessionState {
@@ -7,7 +7,7 @@ export interface GameSessionState {
   readonly result: LocalGameResult;
   readonly generation: number;
 }
-export type GameMoveIntent = { from: string; to: string; promotion?: "q" | "r" | "b" | "n" };
+export type GameMoveIntent = { from: Square; to: Square; promotion?: "q" | "r" | "b" | "n" };
 export type GameSessionAction =
   | { type: "position-committed"; fen: string; pgn: string }
   | { type: "result-set"; result: LocalGameResult }

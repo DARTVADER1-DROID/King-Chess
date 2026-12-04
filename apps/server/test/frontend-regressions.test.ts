@@ -108,7 +108,7 @@ test("session owner applies a move intent without mutating the previous state", 
 
 test("session owner applies explicit promotion intents", () => {
   const game = new Chess();
-  for (const move of ["a4", "h5", "a5", "h4", "a6", "h3", "axb7", "gxh2"]) game.move(move);
+  for (const move of ["a4", "h5", "a5", "h4", "a6", "h3", "axb7", "hxg2"]) game.move(move);
   const state = { ...INITIAL_GAME_SESSION_STATE, fen: game.fen(), pgn: game.pgn() };
   const promoted = applySessionMove(state, { from: "b7", to: "a8", promotion: "n" });
   const expected = new Chess();
