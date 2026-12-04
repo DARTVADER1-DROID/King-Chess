@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -9,6 +9,7 @@ import PromotionDialog from "./components/PromotionDialog.js";
 import { AI_RATING_OPTIONS, readStoredAiRating } from "./lib/aiRatings.js";
 import { undoLastTurn } from "./lib/undoGame.js";
 import { useGameSession } from "./hooks/useGameSession.js";
+import { useAiMoveCoordinator } from "./hooks/useAiMoveCoordinator.js";
 import ChessBoard from "./components/ChessBoard.js";
 import { PlayerStrip, GameActionBar, GameStatusCard } from "./components/GameWorkspace.js";
 import { useAppNavigation } from "./hooks/useAppNavigation.js";
@@ -75,9 +76,6 @@ export default function App() {
   const [evaluationBarEnabled, setEvaluationBarEnabled] = useState(() => localStorage.getItem("king-chess.eval-bar-enabled") !== "false");
   const [aiRating, setAiRating] = useState<number | null>(readStoredAiRating);
   const [aiColor, setAiColor] = useState<"w" | "b">(() => localStorage.getItem("king-chess.ai-color") === "w" ? "w" : "b");
-  const [aiThinking, setAiThinking] = useState(false);
-  const [aiError, setAiError] = useState("");
-  const [aiRetry, setAiRetry] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [previewCandidate, setPreviewCandidate] = useState<number | null>(null);
@@ -162,6 +160,19 @@ export default function App() {
   const boardHistory = boardGame.history({ verbose: true });
   const boardLastMove = boardHistory[boardHistory.length - 1];
   const room = multiplayer.room;
+  const commitAiMove = useCallback((nextFen: string, nextPgn: string) => {
+    session.commitPosition(nextFen, nextPgn);
+    setAnalysis(null);
+    setPreviewCandidate(null);
+    setPreviewPly(0);
+  }, [session.commitPosition]);
+  const aiMove = useAiMoveCoordinator({
+    enabled: page === "ai" && mode === "ai" && !room && !localResult && game.turn() === aiColor && !game.isGameOver(),
+    fen, pgn: localPgn, elo: aiRating, generation: session.generation,
+    isCurrentGeneration: session.isCurrentGeneration, onMove: commitAiMove
+  });
+  const aiThinking = aiMove.thinking;
+  const aiError = aiMove.error;
   const playerColor = room && multiplayer.socketId
     ? room.players.white.id === multiplayer.socketId ? "w"
       : room.players.black?.id === multiplayer.socketId ? "b" : null
@@ -185,50 +196,6 @@ export default function App() {
     : room?.phase === "active" ? "Your turn"
     : status;
 
-  useEffect(() => {
-    if (page !== "ai" || mode !== "ai" || room || localResult || game.turn() !== aiColor || game.isGameOver()) {
-      setAiThinking(false);
-      return;
-    }
-    const controller = new AbortController();
-    const requestGeneration = session.generation;
-    let active = true;
-    setAiThinking(true);
-    setAiError("");
-    setAnalysisError("");
-    fetch(apiUrl("/api/analysis"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) }),
-      signal: controller.signal
-    })
-      .then(async response => {
-        const data = await response.json() as AnalysisResponse | { error?: string };
-        if (!response.ok) throw new Error("error" in data && data.error ? data.error : "Stockfish could not choose a move.");
-        const result = data as AnalysisResponse;
-        if (!result.bestMove) throw new Error("Stockfish did not return a legal move.");
-        if (!active || !session.isCurrentGeneration(requestGeneration)) return;
-        // Rebuild from the complete game record so the AI move does not
-        // discard the moves that led to the current FEN.
-        const next = new Chess();
-        if (localPgn) next.loadPgn(localPgn);
-        else next.load(fen);
-        next.move({
-          from: result.bestMove.slice(0, 2),
-          to: result.bestMove.slice(2, 4),
-          promotion: (result.bestMove[4] as "q" | "r" | "b" | "n" | undefined) ?? "q"
-        });
-        if (session.isCurrentGeneration(requestGeneration)) session.commitPosition(next.fen(), next.pgn());
-        setAnalysis(null);
-        setPreviewCandidate(null);
-        setPreviewPly(0);
-      })
-      .catch(error => {
-        if (active && error instanceof Error && error.name !== "AbortError") setAiError(error.message);
-      })
-      .finally(() => { if (active) setAiThinking(false); });
-    return () => { active = false; controller.abort(); };
-  }, [page, mode, room, fen, localPgn, aiRating, aiRetry, aiColor, localResult, session.generation, session.isCurrentGeneration, session.commitPosition]);
 
   function changeMode(nextMode: PlayMode) {
     if (nextMode === mode) { navigate(nextMode); return; }
@@ -242,8 +209,6 @@ export default function App() {
     setAnalysisError("");
     setPreviewCandidate(null);
     setPreviewPly(0);
-    setAiThinking(false);
-    setAiError("");
     setCopied(false);
   }
 
@@ -255,8 +220,6 @@ export default function App() {
     setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
-    setAiError("");
-    setAiRetry(value => value + 1);
   }
 
   function offerOrAgreeDraw() {
@@ -549,7 +512,7 @@ export default function App() {
             yourSide={room ? playerColor === "w" ? "White" : playerColor === "b" ? "Black" : "—" : undefined}
             drawNotice={room?.drawOfferBy && !room.result ? room.drawOfferBy === playerColor ? "Draw offer sent · waiting for opponent" : "Your opponent offered a draw." : undefined}
             resultNotice={finalResult ? "Game finished. Start a new game to play again." : undefined}
-            aiError={mode === "ai" ? aiError : undefined} onRetryAi={() => setAiRetry(value => value + 1)} />}
+            aiError={mode === "ai" ? aiError : undefined} onRetryAi={aiMove.retry} />}
 
           {page === "history" && <section className="side-card moves-card history-card">
             <div className="card-title-row"><div><p className="eyebrow">MOVE TRACKER</p><h2>Move history</h2></div><span className="count-tag">{history.length}</span></div>
