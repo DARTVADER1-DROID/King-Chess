@@ -84,7 +84,9 @@ Use two separate browsers or devices for online multiplayer.
 ## Operational limitations
 
 - Render Free services may spin down after inactivity; the first HTTP request or Socket.IO connection after idle can be slow.
-- Deep Stockfish searches can be slow on small shared compute. The API currently has one Stockfish process, one active search slot, a 30-second search wait and no queue/rate limiter.
+- Deep Stockfish searches can be slow on small shared compute. The API currently has one Stockfish process and one active search slot. AnalysisService serializes work with a maximum of four pending/active requests; excess work receives HTTP 503. The engine waits up to 30 seconds for a search result and attempts a bounded stop/recovery. This is a queue bound, not a per-IP rate limit or abuse-control system.
 - `GET /api/health` reports API liveness/configuration; it does not launch Stockfish or guarantee analysis readiness.
+- CI verifies PRs independently of their target branch after the Phase 7 workflow correction; push checks remain separate from deployment.
+- A dependency lockfile must be committed and CI must use frozen installs before calling builds reproducible.
 - Multiplayer rooms are process-local. A restart clears active rooms; disconnect ends a room. Use one API instance until shared room coordination is implemented.
 - No automatic deploys are configured. Keep the draft PR unmerged until the owner has completed the desired testing and explicitly approves integration.
