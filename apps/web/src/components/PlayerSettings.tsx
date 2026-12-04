@@ -45,12 +45,12 @@ export default function PlayerSettings(props: PlayerSettingsProps) {
         </label>
       </div>
       <div className="settings-preference">
-        <div><strong>Position analysis</strong><small>Show engine arrows and candidate variations.</small></div>
-        <button type="button" role="switch" aria-checked={props.analysisEnabled} className={props.analysisEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onAnalysisEnabledChange(!props.analysisEnabled)}><span /></button>
+        <div><strong id="settings-analysis-label">Position analysis</strong><small id="settings-analysis-description">Show engine arrows and candidate variations.</small></div>
+        <button type="button" role="switch" aria-labelledby="settings-analysis-label" aria-describedby="settings-analysis-description" aria-checked={props.analysisEnabled} className={props.analysisEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onAnalysisEnabledChange(!props.analysisEnabled)}><span aria-hidden="true" /></button>
       </div>
       <div className="settings-preference">
-        <div><strong>Evaluation bar</strong><small>Show the White-versus-Black evaluation beside the board.</small></div>
-        <button type="button" role="switch" aria-checked={props.evaluationBarEnabled} className={props.evaluationBarEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onEvaluationBarEnabledChange(!props.evaluationBarEnabled)}><span /></button>
+        <div><strong id="settings-evaluation-label">Evaluation bar</strong><small id="settings-evaluation-description">Show the White-versus-Black evaluation beside the board.</small></div>
+        <button type="button" role="switch" aria-labelledby="settings-evaluation-label" aria-describedby="settings-evaluation-description" aria-checked={props.evaluationBarEnabled} className={props.evaluationBarEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onEvaluationBarEnabledChange(!props.evaluationBarEnabled)}><span aria-hidden="true" /></button>
       </div>
     </section>
   );
