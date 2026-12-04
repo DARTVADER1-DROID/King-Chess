@@ -10,11 +10,12 @@ type AiMoveCoordinatorOptions = {
   generation: number;
   isCurrentGeneration: (generation: number) => boolean;
   onMove: (intent: { from: Square; to: Square; promotion?: "q" | "r" | "b" | "n" }) => void;
+  onRequestStart: () => void;
 };
 
 /** Owns Stockfish move requests, cancellation, retry and stale-session protection. */
 export function useAiMoveCoordinator({
-  enabled, fen, elo, generation, isCurrentGeneration, onMove
+  enabled, fen, elo, generation, isCurrentGeneration, onMove, onRequestStart
 }: AiMoveCoordinatorOptions) {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +31,7 @@ export function useAiMoveCoordinator({
     let active = true;
     setThinking(true);
     setError("");
+    onRequestStart();
 
     fetch(apiUrl("/api/analysis"), {
       method: "POST",
@@ -63,7 +65,7 @@ export function useAiMoveCoordinator({
       active = false;
       controller.abort();
     };
-  }, [enabled, fen, elo, generation, isCurrentGeneration, onMove, retryCount]);
+  }, [enabled, fen, elo, generation, isCurrentGeneration, onMove, onRequestStart, retryCount]);
 
   const retry = useCallback(() => setRetryCount(count => count + 1), []);
   return { thinking, error, retry };

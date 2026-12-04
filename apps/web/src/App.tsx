@@ -163,10 +163,12 @@ export default function App() {
     setPreviewCandidate(null);
     setPreviewPly(0);
   }, [session.applyMove]);
+  const clearAnalysisErrorForAiTurn = useCallback(() => setAnalysisError(""), []);
   const aiMove = useAiMoveCoordinator({
     enabled: page === "ai" && mode === "ai" && !room && !localResult && game.turn() === aiColor && !game.isGameOver(),
     fen, elo: aiRating, generation: session.generation,
-    isCurrentGeneration: session.isCurrentGeneration, onMove: commitAiMove
+    isCurrentGeneration: session.isCurrentGeneration, onMove: commitAiMove,
+    onRequestStart: clearAnalysisErrorForAiTurn
   });
   const aiThinking = aiMove.thinking;
   const aiError = aiMove.error;
