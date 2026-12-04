@@ -112,6 +112,7 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn("generation, isCurrentGeneration", coordinator)
         self.assertIn("isCurrentGeneration(generation)", coordinator)
         self.assertIn("controller.abort()", coordinator)
+        self.assertIn("isCurrentGeneration(generation) && reason instanceof Error", coordinator)
         self.assertIn("session.resetSession()", APP)
 
     def test_shared_board_is_presentational_and_semantic(self):
