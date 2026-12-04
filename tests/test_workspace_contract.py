@@ -47,12 +47,14 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('{page === "online" && <section className="multiplayer-panel">', APP)
         self.assertIn('{page === "settings" && <PlayerSettings', APP)
         self.assertIn("undoLastTurn(localPgn, fen, mode, aiColor)", APP)
+        self.assertIn("session.applyMove({ from: selected, to: square })", APP)
         self.assertIn('multiplayer.submitMove(room.gameId, selected, square)', APP)
 
     def test_analysis_history_and_board_remain_present(self):
         self.assertIn('{page === "analysis" && <section className="side-card analysis-card">', APP)
         self.assertIn('{page === "history" && <section className="side-card moves-card history-card">', APP)
-        self.assertIn('role="group" aria-label="Chess board"', APP)
+        board = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Chess board"', board)
 
     def test_mobile_navigation_remains_scrollable(self):
         self.assertRegex(CSS, r'\.app-nav\s*\{[^}]*overflow-x:\s*auto')
@@ -65,8 +67,9 @@ class WorkspaceContractTests(unittest.TestCase):
 
 
     def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
-        self.assertIn('if (page !== "ai" || mode !== "ai"', APP)
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn('enabled: page === "ai" && mode === "ai"', APP)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
         self.assertIn("AI_RATING_OPTIONS", APP)
 
     def test_analysis_and_evaluation_components_remain_separate(self):
@@ -83,11 +86,77 @@ class WorkspaceContractTests(unittest.TestCase):
 
     def test_navigation_and_board_accessibility_contracts_remain_present(self):
         self.assertIn('aria-label="Main navigation"', NAVIGATION)
-        self.assertIn('aria-label={`${square}', APP)
-        self.assertIn('role="group" aria-label="Chess board"', APP)
+        board = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('aria-label={`${square}', board)
+        self.assertIn('role="group" aria-label="Chess board"', board)
 
     def test_history_workspace_remains_single_column(self):
         self.assertRegex(CSS, r'\.history-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)')
+
+
+    def test_game_session_is_the_single_local_position_owner(self):
+        self.assertIn('const session = useGameSession()', APP)
+        self.assertIn('const fen = multiplayer.room?.fen ?? session.fen', APP)
+        self.assertIn('const localPgn = session.pgn', APP)
+        self.assertIn('const localResult = session.result', APP)
+        self.assertNotIn('useState(START_FEN)', APP)
+        self.assertNotIn('setFen(', APP)
+        self.assertNotIn('setLocalPgn(', APP)
+
+    def test_online_snapshots_are_not_copied_into_local_session(self):
+        self.assertIn('Online snapshots remain server-authoritative; never copy them into local session state.', APP)
+        self.assertIn('const fen = multiplayer.room?.fen ?? session.fen', APP)
+
+    def test_ai_stale_responses_are_guarded_by_session_generation(self):
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn("generation, isCurrentGeneration", coordinator)
+        self.assertIn("isCurrentGeneration(generation)", coordinator)
+        self.assertIn("controller.abort()", coordinator)
+        self.assertIn("isCurrentGeneration(generation) && reason instanceof Error", coordinator)
+        self.assertIn("session.resetSession()", APP)
+
+    def test_shared_board_is_presentational_and_semantic(self):
+        source = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Chess board"', source)
+        self.assertIn('onSquareClick: (square: Square) => void', source)
+        self.assertNotIn('new Chess(', source)
+        self.assertNotIn('socket', source)
+        self.assertIn('<ChessBoard position={boardGame.board()}', APP)
+
+    def test_shared_game_workspace_components_are_extracted(self):
+        source = (ROOT / "apps/web/src/components/GameWorkspace.tsx").read_text(encoding="utf-8")
+        for name in ("PlayerStrip", "GameActionBar", "GameStatusCard"):
+            self.assertIn(f"function {name}", source)
+        for name in ("<PlayerStrip", "<GameActionBar", "<GameStatusCard"):
+            self.assertIn(name, APP)
+
+    def test_ai_and_local_undo_semantics_are_preserved(self):
+        self.assertIn('const humanColor = aiColor === "w" ? "b" : "w"', APP)
+        self.assertIn('undoLastTurn(localPgn, fen, mode, aiColor)', APP)
+        undo = (ROOT / "apps/web/src/lib/undoGame.ts").read_text(encoding="utf-8")
+        self.assertIn('previous.turn() === aiColor', undo)
+
+    def test_session_reducer_has_explicit_exhaustive_transitions(self):
+        source = (ROOT / "apps/web/src/lib/gameSession.ts").read_text(encoding="utf-8")
+        for action in ("position-committed", "result-set", "session-reset"):
+            self.assertIn(action, source)
+        self.assertIn("const exhaustive: never = action", source)
+        hook = (ROOT / "apps/web/src/hooks/useGameSession.ts").read_text(encoding="utf-8")
+        self.assertIn("generationRef.current += 1", hook)
+
+
+    def test_ai_request_lifecycle_is_isolated_from_app_composition(self):
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn('fetch(apiUrl("/api/analysis")', coordinator)
+        self.assertIn('depth: 22, multiPv: 1', coordinator)
+        self.assertIn('setRetryCount(count => count + 1)', coordinator)
+        self.assertIn('controller.abort()', coordinator)
+        self.assertIn("result.bestMove.slice(0, 2) as Square", coordinator)
+        self.assertNotIn("new Chess(", coordinator)
+        self.assertIn("onMove(intent)", coordinator)
+        self.assertIn("onRequestStart()", coordinator)
+        self.assertIn("clearAnalysisErrorForAiTurn", APP)
+        self.assertNotIn('useMultiplayerGame', coordinator)
 
 
 if __name__ == "__main__":
