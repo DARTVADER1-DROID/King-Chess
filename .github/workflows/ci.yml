@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main", "refactor/**", "optimize/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feat/phase0-frontend-foundation"]
 
 jobs:
   verify:
@@ -36,11 +36,11 @@ jobs:
         run: python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()"
       - name: Run Python unit and browser functional tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Upload Phase 0 responsive screenshots
+      - name: Upload responsive workspace screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase0-visual-baseline-${{ github.run_number }}
+          name: phase1-workspace-visual-baseline-${{ github.run_number }}
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14

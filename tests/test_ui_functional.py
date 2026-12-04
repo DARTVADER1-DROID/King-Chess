@@ -147,6 +147,49 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                         animations="disabled",
                     )
 
+    def test_navigation_exposes_active_workspace_and_unknown_route_falls_back_to_ai(self):
+        expected = {"ai": "Play vs AI", "local": "Local", "online": "Online",
+                    "analysis": "Analysis", "history": "History", "settings": "Settings"}
+        for route, label in expected.items():
+            self.page.goto(f"{BASE_URL}/#{route}", wait_until="networkidle")
+            self.assertEqual(self.page.get_by_role("button", name=label).get_attribute("aria-current"), "page", route)
+        self.page.goto(f"{BASE_URL}/#not-a-workspace", wait_until="networkidle")
+        self.assertEqual(self.heading(), "Play vs Stockfish.")
+        self.assertEqual(self.page.get_by_role("button", name="Play vs AI").get_attribute("aria-current"), "page")
+
+    def test_keyboard_navigation_moves_between_workspaces(self):
+        self.page.goto(f"{BASE_URL}/#ai", wait_until="networkidle")
+        local = self.page.get_by_role("button", name="Local", exact=True)
+        local.focus()
+        self.page.keyboard.press("Enter")
+        self.assertEqual(self.heading(), "Local match.")
+        self.assertEqual(local.get_attribute("aria-current"), "page")
+
+    def test_local_game_session_survives_utility_navigation_and_history(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self.page.get_by_role("button", name="e2 white p").click()
+        self.page.get_by_role("button", name="e4").click()
+        self.page.get_by_role("button", name="Analysis").click()
+        self.assertEqual(self.heading(), "Position analysis.")
+        self.page.get_by_role("button", name="Settings").click()
+        self.assertEqual(self.heading(), "Player settings.")
+        self.page.get_by_role("button", name="Local", exact=True).click()
+        self.assertEqual(self.page.locator(".square").count(), 64)
+        self.page.get_by_role("button", name="History").click()
+        self.assertTrue(self.page.locator(".history-card").get_by_text("e4").is_visible())
+        self.page.go_back()
+        self.page.wait_for_function("location.hash === '#local'")
+        self.assertEqual(self.page.locator(".square").count(), 64)
+
+    def test_online_workspace_can_be_left_for_analysis_and_reopened(self):
+        self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
+        self.assertTrue(self.page.locator(".multiplayer-panel").is_visible())
+        self.page.get_by_role("button", name="Analysis").click()
+        self.assertEqual(self.heading(), "Position analysis.")
+        self.page.get_by_role("button", name="Online", exact=True).click()
+        self.assertEqual(self.heading(), "Play online.")
+        self.assertTrue(self.page.locator(".multiplayer-panel").is_visible())
+
     def test_all_six_pages_render_directly_from_deep_link(self):
         expected = {
             "ai": "Play vs Stockfish.",
