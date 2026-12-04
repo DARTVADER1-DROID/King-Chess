@@ -74,6 +74,27 @@ test("forwards single-line MultiPV for AI move generation", async () => {
   assert.equal(receivedMultiPv, 1);
 });
 
+test("forwards a bounded move-time search request to the engine", async () => {
+  let receivedMoveTime: number | undefined;
+  const engine: ChessEngine = {
+    async analyze(fen, depth, multiPv, elo, signal, moveTimeMs) {
+      receivedMoveTime = moveTimeMs;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: moveTimeMs ?? 1, principalVariation: ["e2e4"], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  await service.analyze({ fen: START_FEN, depth: 22, multiPv: 1, moveTimeMs: 350, elo: 1500 });
+  assert.equal(receivedMoveTime, 350);
+});
+
+test("rejects move-time budgets outside the safe range", async () => {
+  const service = new AnalysisService(fakeEngine);
+  for (const moveTimeMs of [0, 99, 5001, 100.5, "350", null]) {
+    await assert.rejects(() => service.analyze({ fen: START_FEN, moveTimeMs }), AnalysisInputError, String(moveTimeMs));
+  }
+});
+
 test("rejects MultiPV values outside the supported range", async () => {
   const service = new AnalysisService(fakeEngine);
   const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
