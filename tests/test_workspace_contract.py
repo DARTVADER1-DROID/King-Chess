@@ -152,7 +152,9 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('controller.abort()', coordinator)
         self.assertIn("result.bestMove.slice(0, 2) as Square", coordinator)
         self.assertNotIn("new Chess(", coordinator)
-        self.assertIn('onMove(next.fen(), next.pgn())', coordinator)
+        self.assertIn("onMove(intent)", coordinator)
+        self.assertIn("onRequestStart()", coordinator)
+        self.assertIn("clearAnalysisErrorForAiTurn", APP)
         self.assertNotIn('useMultiplayerGame', coordinator)
 
 
