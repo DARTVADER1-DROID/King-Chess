@@ -51,7 +51,7 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('{page === "settings" && <PlayerSettings', APP)
 
     def test_bot_rating_is_sent_as_elo_and_uses_centralized_presets(self):
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
         self.assertIn('AI_RATING_OPTIONS', APP)
 
     def test_evaluation_bar_is_separate_and_visibility_is_independent(self):

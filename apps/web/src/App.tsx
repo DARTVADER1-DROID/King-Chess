@@ -217,7 +217,7 @@ export default function App() {
     fetch(apiUrl("/api/analysis"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, ...(aiRating === null ? {} : { elo: aiRating }) }),
+      body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) }),
       signal: controller.signal
     })
       .then(async response => {

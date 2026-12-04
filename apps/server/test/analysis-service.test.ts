@@ -46,19 +46,40 @@ test("rejects Elo values outside Stockfish supported bounds", async () => {
   }
 });
 
-test("keeps unrestricted engine strength when Elo is omitted", async () => {
-  let argumentCount = 0;
+test("defaults manual analysis to three candidate lines", async () => {
+  let receivedMultiPv: number | undefined;
   const engine: ChessEngine = {
-    async analyze(...args: Parameters<ChessEngine["analyze"]>) {
-      argumentCount = args.length;
-      const depth = args[1];
+    async analyze(fen, depth, multiPv) {
+      receivedMultiPv = multiPv;
       return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: ["e2e4"], lines: [] };
     },
     async close() {}
   };
   const service = new AnalysisService(engine);
   await service.analyze({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" });
-  assert.equal(argumentCount, 3);
+  assert.equal(receivedMultiPv, 3);
+});
+
+test("forwards single-line MultiPV for AI move generation", async () => {
+  let receivedMultiPv: number | undefined;
+  const engine: ChessEngine = {
+    async analyze(fen, depth, multiPv) {
+      receivedMultiPv = multiPv;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: ["e2e4"], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  await service.analyze({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", multiPv: 1 });
+  assert.equal(receivedMultiPv, 1);
+});
+
+test("rejects MultiPV values outside the supported range", async () => {
+  const service = new AnalysisService(fakeEngine);
+  const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  for (const multiPv of [0, 6, 1.5, "1", null]) {
+    await assert.rejects(() => service.analyze({ fen, multiPv }), AnalysisInputError, String(multiPv));
+  }
 });
 
 
