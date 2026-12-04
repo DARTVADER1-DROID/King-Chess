@@ -69,6 +69,47 @@ class WorkspaceFunctionalTests(unittest.TestCase):
     def heading(self):
         return self.page.locator(".page-heading h1").inner_text()
 
+    def test_visual_baseline_across_workspaces_and_reference_viewports(self):
+        """Capture deterministic workspace screenshots and guard responsive geometry."""
+        screenshot_dir = ROOT / "test-results" / "visual-baseline"
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+        routes = ("ai", "local", "online", "analysis", "history", "settings")
+        viewports = (
+            (320, 740),
+            (375, 812),
+            (768, 1024),
+            (1440, 1000),
+        )
+        board_routes = {"ai", "local", "online", "analysis"}
+
+        for width, height in viewports:
+            self.page.set_viewport_size({"width": width, "height": height})
+            for route in routes:
+                with self.subTest(route=route, viewport=width):
+                    self.page.goto(f"{BASE_URL}/#{route}", wait_until="networkidle")
+                    self.assertTrue(self.page.locator(".app-nav").is_visible())
+                    self.assertLessEqual(
+                        self.page.evaluate("document.documentElement.scrollWidth"),
+                        self.page.evaluate("document.documentElement.clientWidth") + 1,
+                        f"Unexpected document overflow at {width}px in {route}",
+                    )
+
+                    if route in board_routes:
+                        board = self.page.locator(".chessboard").bounding_box()
+                        self.assertIsNotNone(board, f"Board missing at {width}px in {route}")
+                        self.assertLessEqual(
+                            abs(board["width"] - board["height"]),
+                            1.5,
+                            f"Chessboard lost square geometry at {width}px in {route}",
+                        )
+
+                    self.page.screenshot(
+                        path=str(screenshot_dir / f"{route}-{width}.png"),
+                        full_page=True,
+                        animations="disabled",
+                    )
+
     def test_all_six_pages_render_directly_from_deep_link(self):
         expected = {
             "ai": "Play vs Stockfish.",
