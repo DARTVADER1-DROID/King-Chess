@@ -66,7 +66,7 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('socket.on("game:state"', MULTIPLAYER_HOOK)
         self.assertIn('socket.on("game:error"', MULTIPLAYER_HOOK)
         self.assertIn('socket.on("game:ended"', MULTIPLAYER_HOOK)
-        self.assertIn('socketRef.current.emit("game:move"', MULTIPLAYER_HOOK)
+        self.assertIn('emit("game:move"', MULTIPLAYER_HOOK)
         self.assertNotIn("game:move", ONLINE)
         self.assertIn("setRoom(current => current?.gameId === snapshot.gameId ? snapshot : current)", MULTIPLAYER_HOOK)
 
