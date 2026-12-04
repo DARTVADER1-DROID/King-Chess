@@ -408,6 +408,7 @@ export default function App() {
       {page === "online" && <OnlineWorkspace
         connectionStatus={multiplayer.connectionStatus}
         connected={multiplayer.connected}
+        pendingAction={multiplayer.pendingAction}
         room={room}
         error={multiplayer.error}
         username={username}
