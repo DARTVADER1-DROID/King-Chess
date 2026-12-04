@@ -377,22 +377,22 @@ export default function App() {
     <AppShell page={page} apiStatus={apiStatus} onNavigate={selectWorkspace}>
       {page === "ai" && <section className="mode-options">
         {mode === "ai" && <div className="ai-difficulty">
-          <span className="mode-option-label">PLAY AS</span>
-          <div className="ai-depth-options">
-            <button className={aiColor === "b" ? "ai-depth active" : "ai-depth"} onClick={() => chooseAiSide("b")}>White</button>
-            <button className={aiColor === "w" ? "ai-depth active" : "ai-depth"} onClick={() => chooseAiSide("w")}>Black</button>
+          <span className="mode-option-label" id="ai-side-label">PLAY AS</span>
+          <div className="ai-depth-options" role="group" aria-labelledby="ai-side-label">
+            <button type="button" aria-pressed={aiColor === "b"} className={aiColor === "b" ? "ai-depth active" : "ai-depth"} onClick={() => chooseAiSide("b")}>White</button>
+            <button type="button" aria-pressed={aiColor === "w"} className={aiColor === "w" ? "ai-depth active" : "ai-depth"} onClick={() => chooseAiSide("w")}>Black</button>
           </div>
-          <span className="mode-option-label">BOT RATING</span>
-          <div className="ai-depth-options">
+          <span className="mode-option-label" id="ai-rating-label">BOT RATING</span>
+          <div className="ai-depth-options" role="group" aria-labelledby="ai-rating-label">
             {AI_RATING_OPTIONS.map(({ value: rating }) =>
-              <button key={rating} className={aiRating === rating ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(rating)}>{rating}</button>
+              <button type="button" key={rating} aria-pressed={aiRating === rating} className={aiRating === rating ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(rating)}>{rating}</button>
             )}
-            <button className={aiRating === null ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(null)}>Maximum</button>
+            <button type="button" aria-pressed={aiRating === null} className={aiRating === null ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(null)}>Maximum</button>
           </div>
         </div>}
         <div className="analysis-setting">
-          <div><strong>Position analysis</strong><small>Engine evaluations, suggested arrows and variation previews</small></div>
-          <button type="button" role="switch" aria-checked={analysisEnabled} className={analysisEnabled ? "toggle-switch on" : "toggle-switch"} onClick={toggleAnalysis}><span /></button>
+          <div><strong id="game-analysis-label">Position analysis</strong><small id="game-analysis-description">Engine evaluations, suggested arrows and variation previews</small></div>
+          <button type="button" role="switch" aria-labelledby="game-analysis-label" aria-describedby="game-analysis-description" aria-checked={analysisEnabled} className={analysisEnabled ? "toggle-switch on" : "toggle-switch"} onClick={toggleAnalysis}><span aria-hidden="true" /></button>
         </div>
       </section>}
 
