@@ -11,11 +11,34 @@ const MAX_FEN_LENGTH = 128;
 const MIN_ELO = 1320;
 const MAX_ELO = 3190;
 const CANDIDATE_LINES = 3;
+const MAX_PENDING_ANALYSES = 4;
+
+function createAbortError(): Error {
+  const error = new Error("Analysis request was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
 
 export class AnalysisService {
+  private queueTail: Promise<void> = Promise.resolve();
+  private pendingAnalyses = 0;
+
   constructor(private readonly engine: ChessEngine) {}
 
-  async analyze(input: unknown): Promise<AnalysisResponse> {
+  private enqueue<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (this.pendingAnalyses >= MAX_PENDING_ANALYSES) {
+      throw new AnalysisUnavailableError("Analysis capacity is full. Retry shortly.");
+    }
+    this.pendingAnalyses += 1;
+    const execution = this.queueTail.then(() => {
+      if (signal?.aborted) throw createAbortError();
+      return operation();
+    });
+    this.queueTail = execution.then(() => undefined, () => undefined);
+    return execution.finally(() => { this.pendingAnalyses -= 1; });
+  }
+
+  async analyze(input: unknown, signal?: AbortSignal): Promise<AnalysisResponse> {
     if (typeof input !== "object" || input === null || Array.isArray(input)) {
       throw new AnalysisInputError("Request body must be an object.");
     }
@@ -39,11 +62,14 @@ export class AnalysisService {
     if (chess.isGameOver()) throw new AnalysisInputError("This position is already terminal.");
 
     try {
-      const result = elo === undefined
-        ? await this.engine.analyze(fen, depth, CANDIDATE_LINES)
-        : await this.engine.analyze(fen, depth, CANDIDATE_LINES, elo);
+      const result = await this.enqueue(
+        () => this.engine.analyze(fen, depth, CANDIDATE_LINES, elo, signal),
+        signal
+      );
       return { fen, ...result };
     } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+      if (error instanceof AnalysisUnavailableError) throw error;
       throw new AnalysisUnavailableError(error instanceof Error ? error.message : "Analysis engine unavailable.");
     }
   }
