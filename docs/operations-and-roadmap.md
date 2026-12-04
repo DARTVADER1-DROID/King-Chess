@@ -6,6 +6,7 @@
 - Default branch: `main`.
 - Frontend revamp is being developed as a sequence of stacked pull requests. Always inspect the live PR heads and merge state before continuing; this document is not authoritative for current branch SHAs.
 - Render auto-deploy is explicitly disabled in `render.yaml`. Do not enable it or deploy without explicit approval.
+- CI now runs for every pull-request target branch, uses read-only repository permissions, cancels superseded runs and audits production dependencies. Dependency installation is not yet frozen because no pnpm lockfile is committed.
 - Player accounts are intentionally disabled. The application entry point returns HTTP 503 for `/api/accounts` routes and does not connect to PostgreSQL.
 
 ## Implemented product surface
