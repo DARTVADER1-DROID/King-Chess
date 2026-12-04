@@ -489,7 +489,7 @@ This is a target map, not a requirement to create every file. Keep current paths
 | State category | Canonical owner |
 |---|---|
 | Current route/workspace | App navigation hook; independent of the active game session |
-| Active game mode | Explicit active-session owner; route changes to Analysis/History/Settings do not silently change it |
+| Active game mode | The active-session discriminant (AI/Local/Online) is owned by the active-session coordinator; it is separate from the navigation route |
 | AI/local position, PGN, result and move history | One game-session reducer/hook; no second writable FEN/PGN copy in page components |
 | Online position, PGN, phase, result and move history | Multiplayer hook's latest authoritative `GameRoomSnapshot`; never mirrored into writable local game state |
 | AI request lifecycle | AI coordinator; requests a move and dispatches a validated intent, but does not own canonical position |
@@ -853,7 +853,7 @@ Each phase should be a separate focused PR or clearly isolated commit series. Do
 - Confirm page information architecture and visual direction.
 - Establish CSS tokens, typography scale, spacing, radii, surface and focus styles.
 - Capture baseline screenshots for all six workspaces.
-- Define common button, field, card, alert, status and dialog primitives.
+- Inventory repeated interaction patterns; create a shared primitive only when at least two real consumers need the same semantics and behavior. Keep one-off controls local rather than abstracting speculatively.
 - Add/adjust visual test fixtures and responsive viewport matrix.
 
 **Exit criteria**
@@ -878,14 +878,18 @@ Each phase should be a separate focused PR or clearly isolated commit series. Do
 ### Phase 2 — Shared board and game workspace
 
 **Deliverables**
-- Extract ChessBoard, BoardSquare, PlayerStrip, GameStatus and GameActionBar.
+- Define the AI/Local game-session state model and one transition reducer/hook; make it the only writer of local/AI FEN, PGN, result and move history.
+- Extract ChessBoard, BoardSquare, PlayerStrip, GameStatus and GameActionBar as presentational units.
 - Establish board palette, coordinate system, selected/legal/capture/last-move/check states.
+- Move AI request timing, cancellation, retry and stale-session checks into an AI coordinator that dispatches move intents to the session owner.
+- Keep board selection/legal targets ephemeral in a board-interaction hook; it must not commit moves.
 - Improve AI and local mode setup and controls.
 - Preserve undo, reset, draw, resign, board flip, promotion and AI move lifecycle.
 - Validate piece glyph rendering; decide whether local SVG assets are needed.
 
 **Exit criteria**
 - AI White/Black and local gameplay regression matrix passes.
+- Reducer/session transitions are unit-tested independently of React and transport; stale AI responses cannot commit to a newer session generation.
 - Board remains square and accessible at every target viewport.
 - No state mutation is hidden inside presentational components.
 
@@ -922,6 +926,7 @@ Each phase should be a separate focused PR or clearly isolated commit series. Do
 
 **Deliverables**
 - Redesign settings form and preference controls.
+- Put localStorage access, validation and failure handling behind a typed preference adapter; settings components only receive values and emit changes.
 - Preserve localStorage keys and parsing.
 - Polish empty/error/loading/confirmation states.
 - Complete dialog focus management and keyboard support.
