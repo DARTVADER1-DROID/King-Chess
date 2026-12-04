@@ -32,9 +32,10 @@ The web app is client-side rendered (CSR). The backend is authoritative for onli
 apps/
   web/
     src/
-      App.tsx                 Main game workspace and UI state
-      hooks/                  Realtime client hooks
-      lib/                    API URL helpers
+      App.tsx                 Application composition and workspace orchestration
+      components/             Board, game controls, analysis, history and workspace presentation
+      hooks/                  Session, AI and realtime lifecycle hooks
+      lib/                    Route, session, rating and API helpers
   server/
     src/
       domain/chess/            Chess position and domain rules
