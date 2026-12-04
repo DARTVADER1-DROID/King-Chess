@@ -130,7 +130,7 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('previous.turn() === aiColor', undo)
 
     def test_session_reducer_has_explicit_exhaustive_transitions(self):
-        source = (ROOT / "apps/web/src/hooks/useGameSession.ts").read_text(encoding="utf-8")
+        source = (ROOT / "apps/web/src/lib/gameSession.ts").read_text(encoding="utf-8")
         for action in ("position-committed", "result-set", "session-reset"):
             self.assertIn(action, source)
         self.assertIn("const exhaustive: never = action", source)
