@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -15,6 +15,7 @@ import { PlayerStrip, GameActionBar, GameStatusCard } from "./components/GameWor
 import { useAppNavigation } from "./hooks/useAppNavigation.js";
 import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
+import OnlineWorkspace from "./components/OnlineWorkspace.js";
 
 const ARROW_COLORS = ["#16a34a", "#d69e2e", "#e07a36"];
 const DEPTHS = [
@@ -81,8 +82,6 @@ export default function App() {
   const [previewPly, setPreviewPly] = useState(0);
   const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
   const [username, setUsername] = useState(() => localStorage.getItem("king-chess.player-name") ?? "Player");
-  const [joinCode, setJoinCode] = useState("");
-  const [copied, setCopied] = useState(false);
   const multiplayer = useMultiplayerGame();
   const session = useGameSession();
   const fen = multiplayer.room?.fen ?? session.fen;
@@ -208,7 +207,6 @@ export default function App() {
     setAnalysisError("");
     setPreviewCandidate(null);
     setPreviewPly(0);
-    setCopied(false);
   }
 
   function chooseAiSide(color: "w" | "b") {
@@ -375,22 +373,6 @@ export default function App() {
     setPreviewPly(0);
   }
 
-  function createRoom() {
-    multiplayer.createGame(username);
-  }
-
-  function joinRoom(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    multiplayer.joinGame(joinCode.trim(), username);
-  }
-
-  function copyInviteCode() {
-    if (!room || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(room.gameId)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false));
-  }
-
   function selectWorkspace(nextPage: AppPage) {
     if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
       changeMode(nextPage);
@@ -423,36 +405,18 @@ export default function App() {
         </div>
       </section>}
 
-      {page === "online" && <section className="multiplayer-panel">
-        <div className="multiplayer-heading">
-          <div><p className="eyebrow">PLAY WITH A FRIEND</p><h2>Multiplayer</h2></div>
-          <span className={`connection-label ${multiplayer.connected ? "connected" : ""}`}><i />{multiplayer.connected ? "Realtime connected" : "Connecting to realtime server"}</span>
-        </div>
-        {room ? (
-          <div className="room-active">
-            <div className="room-code"><span>INVITE CODE</span><strong>{room.gameId}</strong></div>
-            <div className="room-players">
-              <span>♔ {room.players.white.username}</span>
-              <span>♚ {room.players.black?.username ?? "Waiting for Black"}</span>
-            </div>
-            <div className="room-actions">
-              <button className="lobby-button" onClick={copyInviteCode}>{copied ? "Copied" : "Copy invite code"}</button>
-              <button className="lobby-button secondary" onClick={resetGame}>Leave game</button>
-            </div>
-          </div>
-        ) : (
-          <div className="lobby-controls">
-            <label className="lobby-field"><span>YOUR NAME</span><input value={username} maxLength={24} onChange={event => setUsername(event.target.value)} placeholder="Enter a name" /></label>
-            <button className="lobby-button" onClick={createRoom} disabled={!multiplayer.connected || !username.trim()}>Create game</button>
-            <form className="join-form" onSubmit={joinRoom}>
-              <input aria-label="Invite code" value={joinCode} onChange={event => setJoinCode(event.target.value)} placeholder="Paste invite code" />
-              <button className="lobby-button secondary" type="submit" disabled={!multiplayer.connected || !username.trim() || !joinCode.trim()}>Join game</button>
-            </form>
-          </div>
-        )}
-        {multiplayer.error && <p className="multiplayer-error" role="alert">{multiplayer.error}</p>}
-        <p className="multiplayer-note">Create a room and share its invite code. The server validates every move and broadcasts the official position to both players.</p>
-      </section>}
+      {page === "online" && <OnlineWorkspace
+        connectionStatus={multiplayer.connectionStatus}
+        connected={multiplayer.connected}
+        pendingAction={multiplayer.pendingAction}
+        room={room}
+        error={multiplayer.error}
+        username={username}
+        onUsernameChange={setUsername}
+        onCreateGame={() => multiplayer.createGame(username)}
+        onJoinGame={gameId => multiplayer.joinGame(gameId, username)}
+        onLeaveGame={resetGame}
+      />}
 
       {page !== "settings" && <section className={page === "history" ? "game-layout history-layout" : "game-layout"}>
         {page !== "history" && <div className="board-column">
