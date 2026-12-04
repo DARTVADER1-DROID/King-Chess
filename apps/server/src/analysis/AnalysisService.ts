@@ -10,7 +10,9 @@ const MAX_DEPTH = 22;
 const MAX_FEN_LENGTH = 128;
 const MIN_ELO = 1320;
 const MAX_ELO = 3190;
-const CANDIDATE_LINES = 3;
+const DEFAULT_MULTIPV = 3;
+const MIN_MULTIPV = 1;
+const MAX_MULTIPV = 5;
 const MAX_PENDING_ANALYSES = 4;
 
 function createAbortError(): Error {
@@ -48,11 +50,15 @@ export class AnalysisService {
     }
     const depth = body.depth ?? 15;
     const elo = body.elo;
+    const multiPv = body.multiPv ?? DEFAULT_MULTIPV;
     if (!Number.isInteger(depth) || depth < MIN_DEPTH || depth > MAX_DEPTH) {
       throw new AnalysisInputError("Depth must be an integer between 1 and 22.");
     }
     if (elo !== undefined && (!Number.isInteger(elo) || elo < MIN_ELO || elo > MAX_ELO)) {
       throw new AnalysisInputError("Elo must be an integer between 1320 and 3190.");
+    }
+    if (!Number.isInteger(multiPv) || multiPv < MIN_MULTIPV || multiPv > MAX_MULTIPV) {
+      throw new AnalysisInputError("MultiPV must be an integer between 1 and 5.");
     }
 
     let chess: Chess;
@@ -63,10 +69,10 @@ export class AnalysisService {
 
     try {
       const result = await this.enqueue(() => {
-        if (signal) return this.engine.analyze(fen, depth, CANDIDATE_LINES, elo, signal);
+        if (signal) return this.engine.analyze(fen, depth, multiPv, elo, signal);
         return elo === undefined
-          ? this.engine.analyze(fen, depth, CANDIDATE_LINES)
-          : this.engine.analyze(fen, depth, CANDIDATE_LINES, elo);
+          ? this.engine.analyze(fen, depth, multiPv)
+          : this.engine.analyze(fen, depth, multiPv, elo);
       }, signal);
       return { fen, ...result };
     } catch (error) {
