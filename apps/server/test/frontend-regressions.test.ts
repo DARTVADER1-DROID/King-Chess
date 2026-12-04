@@ -112,7 +112,7 @@ test("session owner applies explicit promotion intents", () => {
   const state = { ...INITIAL_GAME_SESSION_STATE, fen: game.fen(), pgn: game.pgn() };
   const promoted = applySessionMove(state, { from: "b7", to: "a8", promotion: "n" });
   const expected = new Chess();
-  for (const move of ["a4", "h5", "a5", "h4", "a6", "h3", "axb7", "gxh2", "bxa8=N"]) expected.move(move);
+  for (const move of ["a4", "h5", "a5", "h4", "a6", "h3", "axb7", "hxg2", "bxa8=N"]) expected.move(move);
   assert.equal(promoted.fen, expected.fen());
 });
 
