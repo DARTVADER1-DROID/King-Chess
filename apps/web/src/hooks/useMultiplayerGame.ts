@@ -32,7 +32,7 @@ export function useMultiplayerGame() {
       setConnectionStatus("connected");
       setPendingAction(null);
       setSocketId(socket.id ?? null);
-      setError("");
+      setError(current => current.startsWith("Connection lost.") ? current : "");
     });
     socket.on("connect_error", () => {
       setConnected(false);
