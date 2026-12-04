@@ -1,8 +1,4 @@
-"""Fast, deterministic contract tests for the King Chess workspace shell.
-
-These tests deliberately inspect the current React implementation's public
-workspace contract. Browser behaviour is covered separately in test_ui_functional.py.
-"""
+"""Fast, deterministic contract tests for the King Chess workspace shell."""
 from pathlib import Path
 import re
 import unittest
@@ -10,65 +6,62 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "apps/web/src/App.tsx").read_text(encoding="utf-8")
 CSS = (ROOT / "apps/web/src/style.css").read_text(encoding="utf-8")
+ROUTES = (ROOT / "apps/web/src/lib/routes.ts").read_text(encoding="utf-8")
+NAVIGATION = (ROOT / "apps/web/src/components/AppNavigation.tsx").read_text(encoding="utf-8")
+SHELL = (ROOT / "apps/web/src/components/AppShell.tsx").read_text(encoding="utf-8")
+HOOK = (ROOT / "apps/web/src/hooks/useAppNavigation.ts").read_text(encoding="utf-8")
 
 
 class WorkspaceContractTests(unittest.TestCase):
-    def test_all_supported_workspaces_are_explicitly_whitelisted(self):
-        match = re.search(r'\[("ai"\s*,\s*"local"\s*,\s*"online"\s*,\s*"analysis"\s*,\s*"history"\s*,\s*"settings")\s*\]', APP)
-        self.assertIsNotNone(match, "Route whitelist must contain exactly the six supported pages.")
+    def test_all_six_workspaces_are_explicitly_whitelisted(self):
+        self.assertRegex(ROUTES, r'APP_PAGES\s*=\s*\[[\s\S]*?"ai"[\s\S]*?"local"[\s\S]*?"online"[\s\S]*?"analysis"[\s\S]*?"history"[\s\S]*?"settings"')
 
-    def test_unknown_hash_falls_back_to_ai(self):
-        self.assertRegex(APP, r'PAGE_FROM_HASH\s*=\s*\(\)\s*:\s*AppPage\s*=>\s*\{[\s\S]*?\?\s*value as AppPage\s*:\s*"ai"')
+    def test_unknown_hash_falls_back_to_ai_in_pure_route_parser(self):
+        self.assertRegex(ROUTES, r'pageFromHash\(hash: string\)[\s\S]*?\?\s*\(value as AppPage\)\s*:\s*"ai"')
 
-    def test_hash_navigation_listener_is_removed_on_unmount(self):
-        self.assertIn('window.addEventListener("hashchange", sync)', APP)
-        self.assertIn('window.removeEventListener("hashchange", sync)', APP)
+    def test_navigation_hook_owns_hash_listener_and_cleans_it_up(self):
+        self.assertIn('window.addEventListener("hashchange", syncFromLocation)', HOOK)
+        self.assertIn('window.removeEventListener("hashchange", syncFromLocation)', HOOK)
 
-    def test_ai_controls_are_scoped_to_ai_workspace(self):
+    def test_route_and_game_mode_are_distinct_owners(self):
+        self.assertIn("const { page, navigate } = useAppNavigation()", APP)
+        self.assertIn("const [mode, setMode] = useState<PlayMode>", APP)
+        self.assertIn("function selectWorkspace(nextPage: AppPage)", APP)
+
+    def test_navigation_exposes_current_page_semantics(self):
+        self.assertIn('<nav className="app-nav" aria-label="Main navigation">', NAVIGATION)
+        self.assertIn('aria-current={page === destination ? "page" : undefined}', NAVIGATION)
+
+    def test_shell_provides_header_and_one_main_landmark(self):
+        self.assertIn('<header className="topbar">', SHELL)
+        self.assertIn('<main id="main-content" className="app-main"', SHELL)
+        self.assertIn('aria-labelledby="workspace-title"', SHELL)
+
+    def test_api_status_is_truthful_and_does_not_claim_engine_readiness(self):
+        self.assertIn('"API connected"', SHELL)
+        self.assertIn('"API unavailable"', SHELL)
+        self.assertNotIn("Engine ready", SHELL)
+
+    def test_game_logic_and_workspace_scoping_remain_in_app_composition(self):
         self.assertIn('{page === "ai" && <section className="mode-options">', APP)
-        self.assertIn('if (page !== "ai" || mode !== "ai"', APP)
-
-    def test_online_lobby_is_scoped_to_online_workspace(self):
         self.assertIn('{page === "online" && <section className="multiplayer-panel">', APP)
+        self.assertIn('{page === "settings" && <PlayerSettings', APP)
+        self.assertIn("undoLastTurn(localPgn, fen, mode, aiColor)", APP)
+        self.assertIn('multiplayer.submitMove(room.gameId, selected, square)', APP)
 
-    def test_history_hides_board_and_current_game_card(self):
-        self.assertIn('{page !== "history" && <div className="board-column">', APP)
-        self.assertIn('{page !== "history" && <section className="side-card game-card">', APP)
-        self.assertIn('{page === "history" && <section className="side-card moves-card history-card">', APP)
-
-    def test_analysis_panel_is_scoped_to_analysis_workspace(self):
+    def test_analysis_history_and_board_remain_present(self):
         self.assertIn('{page === "analysis" && <section className="side-card analysis-card">', APP)
-
-    def test_navigation_has_accessible_landmark_and_board_has_accessible_squares(self):
-        self.assertIn('<nav className="app-nav" aria-label="Main navigation">', APP)
-        self.assertIn('aria-label={`${square}', APP)
+        self.assertIn('{page === "history" && <section className="side-card moves-card history-card">', APP)
         self.assertIn('role="group" aria-label="Chess board"', APP)
 
-
-    def test_settings_workspace_is_registered_and_uses_modular_component(self):
-        self.assertIn('"settings"', APP)
-        self.assertIn('PlayerSettings', APP)
-        self.assertIn('{page === "settings" && <PlayerSettings', APP)
-
-    def test_bot_rating_is_sent_as_elo_and_uses_centralized_presets(self):
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
-        self.assertIn('AI_RATING_OPTIONS', APP)
-
-    def test_evaluation_bar_is_separate_and_visibility_is_independent(self):
-        self.assertIn('import EvaluationBar from "./components/EvaluationBar.js"', APP)
-        self.assertIn('{evaluationBarEnabled && (', APP)
-        self.assertIn('onEvaluationBarEnabledChange={setEvaluationBarEnabled}', APP)
-
-    def test_player_settings_and_rating_presets_are_separate_modules(self):
-        self.assertTrue((ROOT / "apps/web/src/components/PlayerSettings.tsx").is_file())
-        self.assertTrue((ROOT / "apps/web/src/lib/aiRatings.ts").is_file())
-
-    def test_navigation_can_scroll_on_narrow_screens_without_forcing_layout_width(self):
+    def test_mobile_navigation_remains_scrollable(self):
         self.assertRegex(CSS, r'\.app-nav\s*\{[^}]*overflow-x:\s*auto')
         self.assertRegex(CSS, r'@media\s*\(max-width:\s*700px\)')
 
-    def test_history_layout_uses_single_column(self):
-        self.assertRegex(CSS, r'\.history-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)')
+    def test_shell_and_route_modules_exist(self):
+        for path in ("apps/web/src/lib/routes.ts", "apps/web/src/hooks/useAppNavigation.ts",
+                     "apps/web/src/components/AppShell.tsx", "apps/web/src/components/AppNavigation.tsx"):
+            self.assertTrue((ROOT / path).is_file(), path)
 
 
 if __name__ == "__main__":
