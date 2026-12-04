@@ -208,6 +208,8 @@ export default function App() {
     setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
+    setPreviewCandidate(null);
+    setPreviewPly(0);
   }
 
   function offerOrAgreeDraw() {
