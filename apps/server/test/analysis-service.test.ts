@@ -70,7 +70,7 @@ test("forwards single-line MultiPV for AI move generation", async () => {
     async close() {}
   };
   const service = new AnalysisService(engine);
-  await service.analyze({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP w KQkq - 0 1", multiPv: 1 });
+  await service.analyze({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", multiPv: 1 });
   assert.equal(receivedMultiPv, 1);
 });
 
