@@ -25,7 +25,7 @@ const AI_MOVE_TIME_BUDGETS: Record<number, number> = {
   3100: 2500
 };
 
-export function getAiMoveTimeMs(rating: AiRating): number {
+export function getAiMoveTimeMs(rating: number | null): number {
   return rating === null ? 2500 : AI_MOVE_TIME_BUDGETS[rating] ?? 350;
 }
 
