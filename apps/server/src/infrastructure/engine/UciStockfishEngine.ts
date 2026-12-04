@@ -50,8 +50,14 @@ export function buildUciStrengthCommands(elo?: number, skillLevel?: number): str
       "setoption name Skill Level value " + skillLevel
     ];
   }
-  if (elo === undefined) return ["setoption name UCI_LimitStrength value false"];
+  if (elo === undefined) {
+    return [
+      "setoption name Skill Level value 20",
+      "setoption name UCI_LimitStrength value false"
+    ];
+  }
   return [
+    "setoption name Skill Level value 20",
     "setoption name UCI_LimitStrength value true",
     "setoption name UCI_Elo value " + elo
   ];
