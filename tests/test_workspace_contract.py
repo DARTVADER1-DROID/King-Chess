@@ -10,6 +10,8 @@ ROUTES = (ROOT / "apps/web/src/lib/routes.ts").read_text(encoding="utf-8")
 NAVIGATION = (ROOT / "apps/web/src/components/AppNavigation.tsx").read_text(encoding="utf-8")
 SHELL = (ROOT / "apps/web/src/components/AppShell.tsx").read_text(encoding="utf-8")
 HOOK = (ROOT / "apps/web/src/hooks/useAppNavigation.ts").read_text(encoding="utf-8")
+ONLINE = (ROOT / "apps/web/src/components/OnlineWorkspace.tsx").read_text(encoding="utf-8")
+MULTIPLAYER_HOOK = (ROOT / "apps/web/src/hooks/useMultiplayerGame.ts").read_text(encoding="utf-8")
 
 
 class WorkspaceContractTests(unittest.TestCase):
@@ -44,11 +46,29 @@ class WorkspaceContractTests(unittest.TestCase):
 
     def test_game_logic_and_workspace_scoping_remain_in_app_composition(self):
         self.assertIn('{page === "ai" && <section className="mode-options">', APP)
-        self.assertIn('{page === "online" && <section className="multiplayer-panel">', APP)
+        self.assertIn('{page === "online" && <OnlineWorkspace', APP)
+        self.assertIn('<section className="multiplayer-panel" aria-labelledby="multiplayer-title">', ONLINE)
+        self.assertNotIn("socket", ONLINE.lower())
+        self.assertIn("multiplayer.createGame(username)", APP)
+        self.assertIn("multiplayer.joinGame(gameId, username)", APP)
         self.assertIn('{page === "settings" && <PlayerSettings', APP)
         self.assertIn("undoLastTurn(localPgn, fen, mode, aiColor)", APP)
         self.assertIn("session.applyMove({ from: selected, to: square })", APP)
         self.assertIn('multiplayer.submitMove(room.gameId, selected, square)', APP)
+
+
+    def test_online_workspace_presentation_and_socket_lifecycle_have_separate_owners(self):
+        for state in ("connecting", "connected", "reconnecting", "disconnected"):
+            self.assertIn(f'{state}:', ONLINE)
+        for phase in ("waiting", "active", "finished"):
+            self.assertIn(f'room.phase === "{phase}"', ONLINE)
+        self.assertIn("pendingAction", ONLINE)
+        self.assertIn('socket.on("game:state"', MULTIPLAYER_HOOK)
+        self.assertIn('socket.on("game:error"', MULTIPLAYER_HOOK)
+        self.assertIn('socket.on("game:ended"', MULTIPLAYER_HOOK)
+        self.assertIn('socketRef.current.emit("game:move"', MULTIPLAYER_HOOK)
+        self.assertNotIn("game:move", ONLINE)
+        self.assertIn("setRoom(current => current?.gameId === snapshot.gameId ? snapshot : current)", MULTIPLAYER_HOOK)
 
     def test_analysis_history_and_board_remain_present(self):
         self.assertIn('{page === "analysis" && <section className="side-card analysis-card">', APP)
