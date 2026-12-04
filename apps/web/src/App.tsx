@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -8,17 +8,15 @@ import EvaluationBar from "./components/EvaluationBar.js";
 import PromotionDialog from "./components/PromotionDialog.js";
 import { AI_RATING_OPTIONS, readStoredAiRating } from "./lib/aiRatings.js";
 import { undoLastTurn } from "./lib/undoGame.js";
+import { useGameSession } from "./hooks/useGameSession.js";
+import { useAiMoveCoordinator } from "./hooks/useAiMoveCoordinator.js";
+import ChessBoard from "./components/ChessBoard.js";
+import { PlayerStrip, GameActionBar, GameStatusCard } from "./components/GameWorkspace.js";
 import { useAppNavigation } from "./hooks/useAppNavigation.js";
 import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
 
-const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
-const START_FEN = new Chess().fen();
 const ARROW_COLORS = ["#16a34a", "#d69e2e", "#e07a36"];
-const PIECES: Record<string, string> = {
-  wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
-  bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟"
-};
 const DEPTHS = [
   { value: 5, label: "Quick" },
   { value: 10, label: "Standard" },
@@ -26,12 +24,6 @@ const DEPTHS = [
   { value: 20, label: "Very deep" },
   { value: 22, label: "Maximum" }
 ];
-
-function squareCenter(square: string, flipped: boolean) {
-  const file = FILES.indexOf(square[0]);
-  const rank = Number(square[1]);
-  return { x: (flipped ? 7 - file : file) + 0.5, y: (flipped ? rank - 1 : 8 - rank) + 0.5 };
-}
 
 function scoreLabel(result: AnalysisResponse): string {
   if (!result.score) return "Evaluation unavailable";
@@ -74,8 +66,6 @@ export default function App() {
   useEffect(() => {
     if (page === "ai" || page === "local" || page === "online") setMode(page);
   }, [page]);
-  const [fen, setFen] = useState(START_FEN);
-  const [localPgn, setLocalPgn] = useState("");
   const [selected, setSelected] = useState<Square | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -85,10 +75,6 @@ export default function App() {
   const [evaluationBarEnabled, setEvaluationBarEnabled] = useState(() => localStorage.getItem("king-chess.eval-bar-enabled") !== "false");
   const [aiRating, setAiRating] = useState<number | null>(readStoredAiRating);
   const [aiColor, setAiColor] = useState<"w" | "b">(() => localStorage.getItem("king-chess.ai-color") === "w" ? "w" : "b");
-  const [localResult, setLocalResult] = useState<"draw" | "white-resigned" | "black-resigned" | null>(null);
-  const [aiThinking, setAiThinking] = useState(false);
-  const [aiError, setAiError] = useState("");
-  const [aiRetry, setAiRetry] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [previewCandidate, setPreviewCandidate] = useState<number | null>(null);
@@ -98,6 +84,10 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
   const multiplayer = useMultiplayerGame();
+  const session = useGameSession();
+  const fen = multiplayer.room?.fen ?? session.fen;
+  const localPgn = session.pgn;
+  const localResult = session.result;
   const analysisRequestIdRef = useRef(0);
   const analysisRequestControllerRef = useRef<AbortController | null>(null);
 
@@ -126,8 +116,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setFen(multiplayer.room?.fen ?? START_FEN);
-    setLocalPgn(multiplayer.room?.pgn ?? "");
+    // Online snapshots remain server-authoritative; never copy them into local session state.
     setSelected(null);
     setPendingPromotion(null);
     setAnalysis(null);
@@ -164,12 +153,25 @@ export default function App() {
   }, [fen, localPgn, multiplayer.room?.pgn, analysis, previewCandidate, previewPly]);
 
   const evaluation = evaluationBarData(analysis, game.turn());
-  const boardRanks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
-  const boardFiles = flipped ? [...FILES].reverse() : FILES;
   const history = game.history();
   const boardHistory = boardGame.history({ verbose: true });
   const boardLastMove = boardHistory[boardHistory.length - 1];
   const room = multiplayer.room;
+  const commitAiMove = useCallback((intent: { from: Square; to: Square; promotion?: "q" | "r" | "b" | "n" }) => {
+    session.applyMove(intent);
+    setAnalysis(null);
+    setPreviewCandidate(null);
+    setPreviewPly(0);
+  }, [session.applyMove]);
+  const clearAnalysisErrorForAiTurn = useCallback(() => setAnalysisError(""), []);
+  const aiMove = useAiMoveCoordinator({
+    enabled: page === "ai" && mode === "ai" && !room && !localResult && game.turn() === aiColor && !game.isGameOver(),
+    fen, elo: aiRating, generation: session.generation,
+    isCurrentGeneration: session.isCurrentGeneration, onMove: commitAiMove,
+    onRequestStart: clearAnalysisErrorForAiTurn
+  });
+  const aiThinking = aiMove.thinking;
+  const aiError = aiMove.error;
   const playerColor = room && multiplayer.socketId
     ? room.players.white.id === multiplayer.socketId ? "w"
       : room.players.black?.id === multiplayer.socketId ? "b" : null
@@ -193,82 +195,30 @@ export default function App() {
     : room?.phase === "active" ? "Your turn"
     : status;
 
-  useEffect(() => {
-    if (page !== "ai" || mode !== "ai" || room || localResult || game.turn() !== aiColor || game.isGameOver()) {
-      setAiThinking(false);
-      return;
-    }
-    const controller = new AbortController();
-    let active = true;
-    setAiThinking(true);
-    setAiError("");
-    setAnalysisError("");
-    fetch(apiUrl("/api/analysis"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) }),
-      signal: controller.signal
-    })
-      .then(async response => {
-        const data = await response.json() as AnalysisResponse | { error?: string };
-        if (!response.ok) throw new Error("error" in data && data.error ? data.error : "Stockfish could not choose a move.");
-        const result = data as AnalysisResponse;
-        if (!result.bestMove) throw new Error("Stockfish did not return a legal move.");
-        if (!active) return;
-        // Rebuild from the complete game record so the AI move does not
-        // discard the moves that led to the current FEN.
-        const next = new Chess();
-        if (localPgn) next.loadPgn(localPgn);
-        else next.load(fen);
-        next.move({
-          from: result.bestMove.slice(0, 2),
-          to: result.bestMove.slice(2, 4),
-          promotion: (result.bestMove[4] as "q" | "r" | "b" | "n" | undefined) ?? "q"
-        });
-        setFen(next.fen());
-        setLocalPgn(next.pgn());
-        setAnalysis(null);
-        setPreviewCandidate(null);
-        setPreviewPly(0);
-      })
-      .catch(error => {
-        if (active && error instanceof Error && error.name !== "AbortError") setAiError(error.message);
-      })
-      .finally(() => { if (active) setAiThinking(false); });
-    return () => { active = false; controller.abort(); };
-  }, [page, mode, room, fen, localPgn, aiRating, aiRetry, aiColor, localResult]);
 
   function changeMode(nextMode: PlayMode) {
     if (nextMode === mode) { navigate(nextMode); return; }
     if (room) multiplayer.leaveGame();
     setMode(nextMode);
     navigate(nextMode);
-    setFen(START_FEN);
-    setLocalPgn("");
-    setLocalResult(null);
+    session.resetSession();
     setSelected(null);
     setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
     setPreviewCandidate(null);
     setPreviewPly(0);
-    setAiThinking(false);
-    setAiError("");
     setCopied(false);
   }
 
   function chooseAiSide(color: "w" | "b") {
     setAiColor(color);
     setFlipped(color === "w");
-    setFen(START_FEN);
-    setLocalPgn("");
-    setLocalResult(null);
+    session.resetSession();
     setSelected(null);
     setPendingPromotion(null);
     setAnalysis(null);
     setAnalysisError("");
-    setAiError("");
-    setAiRetry(value => value + 1);
   }
 
   function offerOrAgreeDraw() {
@@ -277,14 +227,14 @@ export default function App() {
       else if (!room.drawOfferBy) multiplayer.offerDraw();
       return;
     }
-    if (!game.isGameOver() && !localResult) setLocalResult("draw");
+    if (!game.isGameOver() && !localResult) session.setResult("draw");
   }
 
   function surrender() {
     if (room) { multiplayer.resign(); return; }
     if (game.isGameOver() || localResult) return;
     const resigningColor = mode === "ai" ? humanColor : game.turn();
-    setLocalResult(resigningColor === "w" ? "white-resigned" : "black-resigned");
+    session.setResult(resigningColor === "w" ? "white-resigned" : "black-resigned");
   }
 
   function toggleAnalysis() {
@@ -352,9 +302,7 @@ export default function App() {
         multiplayer.submitMove(room.gameId, selected, square);
       } else {
         try {
-          game.move({ from: selected, to: square });
-          setFen(game.fen());
-          setLocalPgn(game.pgn());
+          session.applyMove({ from: selected, to: square });
           setAnalysis(null);
           setPreviewCandidate(null);
           setPreviewPly(0);
@@ -386,12 +334,7 @@ export default function App() {
       multiplayer.submitMove(room.gameId, pending.from, pending.to, promotion);
     } else {
       try {
-        const next = new Chess();
-        if (localPgn) next.loadPgn(localPgn);
-        else next.load(fen);
-        next.move({ from: pending.from, to: pending.to, promotion });
-        setFen(next.fen());
-        setLocalPgn(next.pgn());
+        session.applyMove({ from: pending.from, to: pending.to, promotion });
         setAnalysis(null);
         setAnalysisError("");
         setPreviewCandidate(null);
@@ -409,8 +352,7 @@ export default function App() {
     const previous = undoLastTurn(localPgn, fen, mode, aiColor);
     if (!previous) return;
 
-    setFen(previous.fen);
-    setLocalPgn(previous.pgn);
+    session.commitPosition(previous.fen, previous.pgn);
     setSelected(null);
     setAnalysis(null);
     setAnalysisError("");
@@ -421,15 +363,12 @@ export default function App() {
   function resetGame() {
     if (room) {
       multiplayer.leaveGame();
-      setFen(START_FEN);
-      setLocalPgn("");
+      session.resetSession();
     } else {
-      setFen(START_FEN);
-      setLocalPgn("");
+      session.resetSession();
     }
     setSelected(null);
     setPendingPromotion(null);
-    setLocalResult(null);
     setAnalysis(null);
     setAnalysisError("");
     setPreviewCandidate(null);
@@ -517,71 +456,21 @@ export default function App() {
 
       {page !== "settings" && <section className={page === "history" ? "game-layout history-layout" : "game-layout"}>
         {page !== "history" && <div className="board-column">
-          <div className="board-topline">
-            <div className="player-label"><span className="avatar black-avatar">♚</span><div><strong>{mode === "ai" && aiColor === "w" ? "Stockfish" : mode === "ai" ? "You" : room?.players.black?.username ?? "Black"}</strong><small>{mode === "ai" ? (aiColor === "w" ? "AI · White pieces" : "You · Black pieces") : room?.players.black ? "Black pieces" : mode === "online" ? "Waiting for player" : "Local player"}</small></div></div>
-            <span className="turn-indicator">{game.turn() === "b" ? "TO MOVE" : "WAITING"}</span>
-          </div>
+          <PlayerStrip className="board-player board-topline" color="black"
+            name={mode === "ai" && aiColor === "w" ? "Stockfish" : mode === "ai" ? "You" : room?.players.black?.username ?? "Black"}
+            description={mode === "ai" ? (aiColor === "w" ? "AI · White pieces" : "You · Black pieces") : room?.players.black ? "Black pieces" : mode === "online" ? "Waiting for player" : "Local player"}
+            toMove={game.turn() === "b"} />
 
           <div className="board-with-eval">
             {evaluationBarEnabled && (
               <EvaluationBar label={evaluation.label} whitePercent={evaluation.whitePercent} />
             )}
-            <div className="board-frame">
-            <div className="chessboard" role="group" aria-label="Chess board">
-              {boardRanks.map((rank, row) => boardFiles.map((file, col) => {
-                const square = `${file}${rank}` as Square;
-                const piece = boardGame.get(square);
-                const isLight = (FILES.indexOf(file) + rank) % 2 === 0;
-                const isSelected = selected === square;
-                const isTarget = legalTargets.includes(square);
-                const isLastMove = boardLastMove?.from === square || boardLastMove?.to === square;
-                return (
-                  <button
-                    type="button"
-                    key={square}
-                    className={`square ${isLight ? "light" : "dark"} ${isSelected ? "selected" : ""} ${isLastMove ? "last-move" : ""} ${isTarget ? "legal-target" : ""}`}
-                    onClick={() => playSquare(square)}
-                    aria-label={`${square}${piece ? ` ${piece.color === "w" ? "white" : "black"} ${piece.type}` : ""}`}
-                  >
-                    {col === 0 && <span className="coordinate rank-coordinate">{rank}</span>}
-                    {row === 7 && <span className="coordinate file-coordinate">{file}</span>}
-                    {piece && <span className={`piece ${piece.color === "w" ? "white-piece" : "black-piece"}`}>{PIECES[piece.color + piece.type]}</span>}
-                    {isTarget && !piece && <span className="target-dot" />}
-                    {isTarget && piece && <span className="capture-ring" />}
-                  </button>
-                );
-              }))}
-              {analysisEnabled && analysis?.lines?.length && previewCandidate === null ? (
-                <svg className="analysis-arrows" viewBox="0 0 8 8" role="group" aria-label="Engine suggested moves">
-                  <defs>
-                    {analysis.lines.map((_, index) => (
-                      <marker key={index} id={`analysis-arrow-${index}`} markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto" viewBox="0 0 4 4">
-                        <path d="M0 0 L4 2 L0 4 Z" fill={ARROW_COLORS[index % ARROW_COLORS.length]} />
-                      </marker>
-                    ))}
-                  </defs>
-                  {analysis.lines.map((line, index) => {
-                    const move = line.moves[0];
-                    if (!move || move.length < 4) return null;
-                    const from = squareCenter(move.slice(0, 2), flipped);
-                    const to = squareCenter(move.slice(2, 4), flipped);
-                    return (
-                      <line
-                        key={line.rank}
-                        x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-                        stroke={ARROW_COLORS[index % ARROW_COLORS.length]}
-                        strokeWidth={previewCandidate === index ? 0.15 : 0.11}
-                        strokeLinecap="round"
-                        markerEnd={`url(#analysis-arrow-${index})`}
-                        className={previewCandidate === index ? "analysis-arrow selected" : "analysis-arrow"}
-                        onClick={() => { setPreviewCandidate(index); setPreviewPly(1); setSelected(null); }}
-                      />
-                    );
-                  })}
-                </svg>
-              ) : null}
-            </div>
-            </div>
+            <ChessBoard position={boardGame.board()} flipped={flipped} selected={selected}
+              legalTargets={legalTargets} lastMove={boardLastMove ? { from: boardLastMove.from, to: boardLastMove.to } : undefined}
+              showAnalysisArrows={analysisEnabled && !!analysis?.lines?.length}
+              analysisLines={analysis?.lines ?? []} previewCandidate={previewCandidate}
+              onSquareClick={playSquare}
+              onPreviewLine={index => { setPreviewCandidate(index); setPreviewPly(1); setSelected(null); }} />
           </div>
           {analysisEnabled && previewCandidate !== null && analysis?.lines[previewCandidate] && (
             <div className="variation-preview">
@@ -595,32 +484,29 @@ export default function App() {
             </div>
           )}
 
-          <div className="board-bottomline">
-            <div className="player-label"><span className="avatar white-avatar">♔</span><div><strong>{mode === "ai" && aiColor === "b" ? "Stockfish" : mode === "ai" ? "You" : mode === "online" ? room?.players.white.username ?? "White" : "White"}</strong><small>{mode === "ai" ? (aiColor === "b" ? "AI · White pieces" : "You · White pieces") : mode === "online" ? (room ? (playerColor === "w" ? "You · White pieces" : "White pieces") : "White pieces") : "Local player"}</small></div></div>
-            <span className="turn-indicator">{game.turn() === "w" ? "TO MOVE" : "WAITING"}</span>
-          </div>
-          <div className="board-actions">
-            <button className={evaluationBarEnabled ? "quiet-button eval-toggle active" : "quiet-button eval-toggle"} type="button" aria-pressed={evaluationBarEnabled} onClick={() => setEvaluationBarEnabled(value => !value)}>▥ <span>Eval bar</span></button>
-            <button className="quiet-button" onClick={undoMove} disabled={!history.length || !!room || aiThinking || !!finalResult}>↶ <span>Undo</span></button>
-            <button className="quiet-button" onClick={offerOrAgreeDraw} disabled={!!finalResult || game.isGameOver() || (!!room && (!room.players.black || (!!room.drawOfferBy && room.drawOfferBy === playerColor)))}>{room?.drawOfferBy && room.drawOfferBy !== playerColor ? "Accept draw" : room?.drawOfferBy ? "Draw offered" : mode === "online" ? "Offer draw" : "Agree draw"}</button>
-            {room?.drawOfferBy && room.drawOfferBy !== playerColor && <button className="quiet-button" onClick={() => multiplayer.respondToDraw(false)}>Decline</button>}
-            <button className="quiet-button" onClick={surrender} disabled={!!finalResult || game.isGameOver() || (!!room && !room.players.black)}>⚑ <span>Resign</span></button>
-            <button className="quiet-button" onClick={() => setFlipped(!flipped)}>⇅ <span>Flip board</span></button>
-            <button className="quiet-button" onClick={resetGame}>{room ? "↩" : "↻"} <span>{room ? "Leave game" : "New game"}</span></button>
-          </div>
+          <PlayerStrip className="board-player board-bottomline" color="white"
+            name={mode === "ai" && aiColor === "b" ? "Stockfish" : mode === "ai" ? "You" : mode === "online" ? room?.players.white.username ?? "White" : "White"}
+            description={mode === "ai" ? (aiColor === "b" ? "AI · White pieces" : "You · White pieces") : mode === "online" ? (room ? (playerColor === "w" ? "You · White pieces" : "White pieces") : "White pieces") : "Local player"}
+            toMove={game.turn() === "w"} />
+          <GameActionBar evaluationBarEnabled={evaluationBarEnabled}
+            onToggleEvaluationBar={() => setEvaluationBarEnabled(value => !value)}
+            canUndo={!!history.length && !room && !aiThinking && !finalResult} onUndo={undoMove}
+            drawLabel={room?.drawOfferBy && room.drawOfferBy !== playerColor ? "Accept draw" : room?.drawOfferBy ? "Draw offered" : mode === "online" ? "Offer draw" : "Agree draw"}
+            canDraw={!finalResult && !game.isGameOver() && (!room || (!!room.players.black && (!room.drawOfferBy || room.drawOfferBy !== playerColor)))}
+            onDraw={offerOrAgreeDraw} showDeclineDraw={!!room?.drawOfferBy && room.drawOfferBy !== playerColor}
+            onDeclineDraw={() => multiplayer.respondToDraw(false)}
+            canResign={!finalResult && !game.isGameOver() && (!room || !!room.players.black)}
+            onResign={surrender} onFlip={() => setFlipped(value => !value)}
+            isOnline={!!room} onReset={resetGame} />
         </div>}
 
         <aside className="side-column">
-          {page !== "history" && <section className="side-card game-card">
-            <div className="card-title-row"><div><p className="eyebrow">CURRENT GAME</p><h2>Game status</h2></div><span className="live-dot" /></div>
-            <p className="game-status">{gameStatus}</p>
-            {room?.drawOfferBy && !room.result && <p className="draw-notice">{room.drawOfferBy === playerColor ? "Draw offer sent · waiting for opponent" : "Your opponent offered a draw."}</p>}
-            {finalResult && <p className="result-note">Game finished. Start a new game to play again.</p>}
-            {mode === "ai" && aiError && <div className="analysis-error" role="alert">{aiError} <button className="quiet-button" onClick={() => setAiRetry(value => value + 1)}>Retry AI move</button></div>}
-            <div className="stat-row"><span>Moves played</span><strong>{Math.ceil(history.length / 2)}</strong></div>
-            <div className="stat-row"><span>Full move</span><strong>{game.moveNumber()}</strong></div>
-            {room && <div className="stat-row"><span>Your side</span><strong>{playerColor === "w" ? "White" : playerColor === "b" ? "Black" : "—"}</strong></div>}
-          </section>}
+          {page !== "history" && <GameStatusCard status={gameStatus}
+            movesPlayed={Math.ceil(history.length / 2)} fullMove={game.moveNumber()}
+            yourSide={room ? playerColor === "w" ? "White" : playerColor === "b" ? "Black" : "—" : undefined}
+            drawNotice={room?.drawOfferBy && !room.result ? room.drawOfferBy === playerColor ? "Draw offer sent · waiting for opponent" : "Your opponent offered a draw." : undefined}
+            resultNotice={finalResult ? "Game finished. Start a new game to play again." : undefined}
+            aiError={mode === "ai" ? aiError : undefined} onRetryAi={aiMove.retry} />}
 
           {page === "history" && <section className="side-card moves-card history-card">
             <div className="card-title-row"><div><p className="eyebrow">MOVE TRACKER</p><h2>Move history</h2></div><span className="count-tag">{history.length}</span></div>
