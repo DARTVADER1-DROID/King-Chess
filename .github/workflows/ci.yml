@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   verify:
+    # Temporary, branch-scoped permission to commit the generated lockfile during release bootstrap.
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Use the matching Playwright image: Chromium and its Linux libraries are preinstalled.
@@ -21,6 +24,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.55.0-noble
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +50,21 @@ jobs:
         run: python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()"
       - name: Run Python unit and browser functional tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Commit generated lockfile to the release PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/phase6-production-hardening'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Generated lockfile is already committed."
+          else
+            git commit -m "chore(deps): commit pnpm lockfile"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${TARGET_BRANCH}"
+          fi
       - name: Upload responsive workspace screenshots
         if: always()
         uses: actions/upload-artifact@v4
