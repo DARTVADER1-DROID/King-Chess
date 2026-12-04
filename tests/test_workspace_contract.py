@@ -203,5 +203,13 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertNotIn('useMultiplayerGame', coordinator)
 
 
+    def test_ci_runs_for_all_pull_request_targets_with_read_only_permissions(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertRegex(workflow, r"(?m)^  pull_request:\s*$")
+        self.assertRegex(workflow, r"(?m)^permissions:\s*\n  contents: read$")
+        self.assertNotRegex(workflow, r"(?m)^  pull_request:\s*\n    branches:")
+        self.assertIn("cancel-in-progress: true", workflow)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
