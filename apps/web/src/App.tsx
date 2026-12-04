@@ -7,6 +7,7 @@ import PlayerSettings from "./components/PlayerSettings.js";
 import EvaluationBar from "./components/EvaluationBar.js";
 import PromotionDialog from "./components/PromotionDialog.js";
 import { AI_RATING_OPTIONS, readStoredAiRating } from "./lib/aiRatings.js";
+import { undoLastTurn } from "./lib/undoGame.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const START_FEN = new Chess().fen();
@@ -118,7 +119,7 @@ export default function App() {
       analysisRequestControllerRef.current?.abort();
       analysisRequestControllerRef.current = null;
     };
-  }, [fen, page, mode, multiplayer.room?.gameId]);
+  }, [fen, page, mode, depth, analysisEnabled, multiplayer.room?.gameId]);
 
   useEffect(() => { localStorage.setItem("king-chess.player-name", username); }, [username]);
   useEffect(() => { localStorage.setItem("king-chess.ai-rating", aiRating === null ? "max" : String(aiRating)); }, [aiRating]);
@@ -416,18 +417,11 @@ export default function App() {
   function undoMove() {
     if (room) return;
 
-    // FEN only describes a position; PGN preserves the move stack required by undo().
-    const previous = new Chess();
-    if (localPgn) previous.loadPgn(localPgn);
-    else previous.load(fen);
+    const previous = undoLastTurn(localPgn, fen, mode, aiColor);
+    if (!previous) return;
 
-    if (!previous.undo()) return;
-
-    // In AI games, undo the AI reply and the player's move as one turn.
-    if (mode === "ai" && previous.turn() === aiColor) previous.undo();
-
-    setFen(previous.fen());
-    setLocalPgn(previous.pgn());
+    setFen(previous.fen);
+    setLocalPgn(previous.pgn);
     setSelected(null);
     setAnalysis(null);
     setAnalysisError("");
