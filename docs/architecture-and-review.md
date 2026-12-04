@@ -60,7 +60,7 @@ The legacy `apps/server/src/game` modules are compatibility re-exports; new code
 
 ### AI
 
-The client maintains the interactive game position and requests an AI move from the server-side Stockfish engine. The player can select White or Black; when the player chooses Black, the AI makes the opening move. Bot presets retain their Stockfish UCI Elo limiter and now select a bounded per-move time budget (200–2500 ms). AI requests use one MultiPV line and `go movetime`; manual analysis remains depth-based and retains its existing candidate-line behavior. These time budgets are responsiveness targets, not calibrated Elo guarantees.
+The client maintains the interactive game position and requests an AI move from the server-side Stockfish engine. The player can select White or Black; when the player chooses Black, the AI makes the opening move. Beginner presets use Stockfish Skill Level 0–12 (not an Elo claim); the stronger presets retain the UCI Elo limiter. All AI presets select a bounded per-move time budget (150–2500 ms). AI requests use one MultiPV line and `go movetime`; manual analysis remains depth-based and retains its existing candidate-line behavior. These time budgets are responsiveness targets, not calibrated Elo guarantees.
 
 ### Local
 
