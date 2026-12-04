@@ -16,14 +16,14 @@
 
   --color-text-primary: #252b26;
   --color-text-secondary: #626b63;
-  --color-text-muted: #858d85;
+  --color-text-muted: #69736a;
   --color-text-on-accent: #ffffff;
 
   --color-border: #e2e5dd;
   --color-border-subtle: #eceee8;
   --color-border-strong: #cbd5cc;
-  --color-focus: #82a88b;
-  --color-focus-rgb: 130 168 139;
+  --color-focus: #52775b;
+  --color-focus-rgb: 82 119 91;
   --color-shadow-rgb: 37 43 38;
   --color-accent-rgb: 72 108 82;
   --color-border-strong-rgb: 203 213 204;
@@ -39,14 +39,15 @@
   --color-danger: #b83c36;
 
   --color-board-light: #f0efe6;
-  --color-board-dark: #91a993;
+  --color-board-dark: #58745d;
   --color-board-last-move-light: #e5e8c9;
   --color-board-last-move-dark: #a6b58c;
   --color-board-selected: #c9d9a8;
   --color-piece-white: #fffefa;
   --color-piece-black: #202823;
-  --color-coordinate-light: #829b87;
+  --color-coordinate-light: #58695a;
   --color-coordinate-dark: #f4f5ef;
+  --color-coordinate-on-highlight: #202823;
 
   /* Compatibility aliases; remove as existing consumers are migrated. */
   --ink: var(--color-text-primary);

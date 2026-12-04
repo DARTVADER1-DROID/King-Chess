@@ -83,6 +83,43 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         )
         board_routes = {"ai", "local", "online", "analysis"}
 
+        # Guard the small-text and board-coordinate palette against low contrast.
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        contrast = self.page.evaluate("""() => {
+            const style = getComputedStyle(document.documentElement);
+            const color = (name) => {
+                const value = style.getPropertyValue(name).trim();
+                const hex = value.replace("#", "");
+                return [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+            };
+            const luminance = (rgb) => rgb
+                .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+                .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+            const ratio = (foreground, background) => {
+                const values = [luminance(color(foreground)), luminance(color(background))].sort((a, b) => b - a);
+                return (values[0] + 0.05) / (values[1] + 0.05);
+            };
+            return {
+                mutedOnCanvas: ratio("--color-text-muted", "--color-canvas"),
+                focusOnSurface: ratio("--color-focus", "--color-surface-raised"),
+                coordinateOnLight: ratio("--color-coordinate-light", "--color-board-light"),
+                coordinateOnLastLight: ratio("--color-coordinate-light", "--color-board-last-move-light"),
+                coordinateOnDark: ratio("--color-coordinate-dark", "--color-board-dark"),
+                coordinateOnLastDark: ratio("--color-coordinate-on-highlight", "--color-board-last-move-dark"),
+                coordinateOnSelected: ratio("--color-coordinate-on-highlight", "--color-board-selected"),
+            };
+        }""")
+        self.assertGreaterEqual(contrast["mutedOnCanvas"], 4.5, contrast)
+        self.assertGreaterEqual(contrast["focusOnSurface"], 3.0, contrast)
+        for key in (
+            "coordinateOnLight",
+            "coordinateOnLastLight",
+            "coordinateOnDark",
+            "coordinateOnLastDark",
+            "coordinateOnSelected",
+        ):
+            self.assertGreaterEqual(contrast[key], 4.5, contrast)
+
         for width, height in viewports:
             self.page.set_viewport_size({"width": width, "height": height})
             for route in routes:
