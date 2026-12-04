@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: refactor/analysis-engine-modularity
+    branch: main
     autoDeployTrigger: 'off'
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -16,9 +16,9 @@ services:
   - type: web
     name: king-chess-web
     runtime: static
-    branch: refactor/analysis-engine-modularity
+    branch: main
     autoDeployTrigger: 'off'
-    buildCommand: pnpm install --no-frozen-lockfile && pnpm --filter @king-chess/web build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @king-chess/web build
     staticPublishPath: apps/web/dist
     envVars:
       - key: SKIP_INSTALL_DEPS
