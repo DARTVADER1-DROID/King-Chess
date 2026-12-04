@@ -4,7 +4,7 @@ King Chess is a browser-based chess application with three play modes, Stockfish
 
 ## Features
 
-- **AI game:** Play Stockfish as White or Black. Select a target engine rating using Stockfish UCI strength limiting (1320–3100 Elo presets) or choose unrestricted maximum strength. The selected rating is a Stockfish target, not a promise of tournament-calibrated playing performance.
+- **AI game:** Play Stockfish as White or Black. Choose from five beginner-friendly Stockfish Skill Level presets (0–12), supported UCI Elo presets (1320–3100), or unrestricted maximum strength. Skill Level presets are engine difficulty controls, not calibrated Elo ratings. The selected rating is a Stockfish target, not a promise of tournament-calibrated playing performance.
 - **Online multiplayer:** Create an invite room and share its code. The first player is White and the second is Black. The server validates every move and broadcasts authoritative game state.
 - **Local multiplayer:** Two players share one browser/device.
 - **Analysis:** Optional in every mode. Request a Stockfish analysis with up to three candidate lines, evaluations, principal variation, nodes and engine time. Candidate lines can be previewed without changing the actual game.
