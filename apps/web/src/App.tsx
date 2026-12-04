@@ -386,8 +386,8 @@ export default function App() {
           </div>
           <span className="mode-option-label" id="ai-rating-label">BOT RATING</span>
           <div className="ai-depth-options" role="group" aria-labelledby="ai-rating-label">
-            {AI_RATING_OPTIONS.map(({ value: rating }) =>
-              <button type="button" key={rating} aria-pressed={aiRating === rating} className={aiRating === rating ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(rating)}>{rating}</button>
+            {AI_RATING_OPTIONS.map(({ value: rating, label }) =>
+              <button type="button" key={rating} aria-pressed={aiRating === rating} className={aiRating === rating ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(rating)}>{label}</button>
             )}
             <button type="button" aria-pressed={aiRating === null} className={aiRating === null ? "ai-depth active" : "ai-depth"} onClick={() => setAiRating(null)}>Maximum</button>
           </div>
