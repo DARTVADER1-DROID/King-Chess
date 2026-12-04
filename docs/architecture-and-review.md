@@ -136,6 +136,7 @@ The exact TypeScript payload definitions are in `packages/shared/src/index.ts`.
 - Production Docker image installs Stockfish and sets its path to `/usr/games/stockfish`.
 - Frontend `VITE_API_URL` is compiled at build time.
 - No PostgreSQL connection is active in the current MVP. Account routes are disabled and no `DATABASE_URL` is required.
+- Root pnpm overrides pin transitive `ws` to 8.23.1 to avoid the high-severity WebSocket memory-exhaustion advisory found during Phase 7. CI runs `pnpm audit --prod --audit-level high`.
 
 ## Existing safeguards and fixes
 
