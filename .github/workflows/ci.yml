@@ -4,11 +4,18 @@ on:
   push:
     branches: ["main", "refactor/**", "optimize/**", "feat/**"]
   pull_request:
-    branches: ["main", "feat/phase0-frontend-foundation", "feat/phase1-app-shell-navigation"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-chess-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # Use the matching Playwright image: Chromium and its Linux libraries are preinstalled.
     container:
       image: mcr.microsoft.com/playwright:v1.55.0-noble
@@ -40,14 +47,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase2-shared-board-visual-baseline-${{ github.run_number }}
+          name: phase7-responsive-visual-baseline-${{ github.run_number }}
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14
+      - name: Preserve generated dependency lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pnpm-lockfile-bootstrap-${{ github.run_number }}
+          path: pnpm-lock.yaml
+          if-no-files-found: warn
+          retention-days: 3
 
 
   engine-benchmark:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
