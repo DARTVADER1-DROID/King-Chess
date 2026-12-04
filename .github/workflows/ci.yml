@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "refactor/**"]
+    branches: ["main", "refactor/**", "optimize/**"]
   pull_request:
     branches: ["main"]
 
@@ -36,3 +36,28 @@ jobs:
         run: python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()"
       - name: Run Python unit and browser functional tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  engine-benchmark:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Stockfish
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends stockfish
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Compare AI and analysis search profiles
+        run: |
+          STOCKFISH_PATH=/usr/games/stockfish BENCH_DEPTH=12 BENCH_REPEATS=3 pnpm --filter @king-chess/server exec tsx scripts/benchmark-multipv.ts | tee engine-benchmark.md
+          cat engine-benchmark.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockfish-multipv-benchmark
+          path: engine-benchmark.md
+          if-no-files-found: error

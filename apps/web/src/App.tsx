@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import type { AnalysisResponse, SubmitMoveRequest } from "@king-chess/shared";
 import { useMultiplayerGame } from "./hooks/useMultiplayerGame.js";
@@ -6,7 +6,8 @@ import { apiUrl } from "./lib/api.js";
 import PlayerSettings from "./components/PlayerSettings.js";
 import EvaluationBar from "./components/EvaluationBar.js";
 import PromotionDialog from "./components/PromotionDialog.js";
-import { AI_RATING_OPTIONS } from "./lib/aiRatings.js";
+import { AI_RATING_OPTIONS, readStoredAiRating } from "./lib/aiRatings.js";
+import { undoLastTurn } from "./lib/undoGame.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const START_FEN = new Chess().fen();
@@ -93,7 +94,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [analysisEnabled, setAnalysisEnabled] = useState(() => localStorage.getItem("king-chess.analysis-enabled") !== "false");
   const [evaluationBarEnabled, setEvaluationBarEnabled] = useState(() => localStorage.getItem("king-chess.eval-bar-enabled") !== "false");
-  const [aiRating, setAiRating] = useState<number | null>(() => { const saved = localStorage.getItem("king-chess.ai-rating"); return saved === "max" ? null : saved && Number.isInteger(Number(saved)) ? Number(saved) : 1500; });
+  const [aiRating, setAiRating] = useState<number | null>(readStoredAiRating);
   const [aiColor, setAiColor] = useState<"w" | "b">(() => localStorage.getItem("king-chess.ai-color") === "w" ? "w" : "b");
   const [localResult, setLocalResult] = useState<"draw" | "white-resigned" | "black-resigned" | null>(null);
   const [aiThinking, setAiThinking] = useState(false);
@@ -108,6 +109,17 @@ export default function App() {
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
   const multiplayer = useMultiplayerGame();
+  const analysisRequestIdRef = useRef(0);
+  const analysisRequestControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setAnalyzing(false);
+    return () => {
+      analysisRequestIdRef.current += 1;
+      analysisRequestControllerRef.current?.abort();
+      analysisRequestControllerRef.current = null;
+    };
+  }, [fen, page, mode, depth, analysisEnabled, multiplayer.room?.gameId]);
 
   useEffect(() => { localStorage.setItem("king-chess.player-name", username); }, [username]);
   useEffect(() => { localStorage.setItem("king-chess.ai-rating", aiRating === null ? "max" : String(aiRating)); }, [aiRating]);
@@ -205,7 +217,7 @@ export default function App() {
     fetch(apiUrl("/api/analysis"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, ...(aiRating === null ? {} : { elo: aiRating }) }),
+      body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) }),
       signal: controller.signal
     })
       .then(async response => {
@@ -296,6 +308,11 @@ export default function App() {
 
   async function analyzePosition() {
     if (!analysisEnabled) return;
+    analysisRequestControllerRef.current?.abort();
+    const controller = new AbortController();
+    const requestId = ++analysisRequestIdRef.current;
+    analysisRequestControllerRef.current = controller;
+    const requestedFen = fen;
     setAnalyzing(true);
     setAnalysisError("");
     setAnalysis(null);
@@ -305,15 +322,24 @@ export default function App() {
       const response = await fetch(apiUrl("/api/analysis"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fen, depth })
+        body: JSON.stringify({ fen: requestedFen, depth }),
+        signal: controller.signal
       });
       const data = await response.json() as AnalysisResponse | { error?: string };
       if (!response.ok) throw new Error("error" in data && data.error ? data.error : "Analysis request failed.");
-      setAnalysis(data as AnalysisResponse);
+      if (controller.signal.aborted || requestId !== analysisRequestIdRef.current) return;
+      const result = data as AnalysisResponse;
+      if (result.fen !== requestedFen) throw new Error("Analysis response did not match the requested position.");
+      setAnalysis(result);
     } catch (error) {
-      setAnalysisError(error instanceof Error ? error.message : "Could not reach the analysis engine.");
+      if (!controller.signal.aborted && requestId === analysisRequestIdRef.current) {
+        setAnalysisError(error instanceof Error ? error.message : "Could not reach the analysis engine.");
+      }
     } finally {
-      setAnalyzing(false);
+      if (requestId === analysisRequestIdRef.current) {
+        analysisRequestControllerRef.current = null;
+        setAnalyzing(false);
+      }
     }
   }
 
@@ -391,18 +417,11 @@ export default function App() {
   function undoMove() {
     if (room) return;
 
-    // FEN only describes a position; PGN preserves the move stack required by undo().
-    const previous = new Chess();
-    if (localPgn) previous.loadPgn(localPgn);
-    else previous.load(fen);
+    const previous = undoLastTurn(localPgn, fen, mode, aiColor);
+    if (!previous) return;
 
-    if (!previous.undo()) return;
-
-    // In AI games, undo the AI reply and the player's move as one turn.
-    if (mode === "ai" && previous.turn() === "b") previous.undo();
-
-    setFen(previous.fen());
-    setLocalPgn(previous.pgn());
+    setFen(previous.fen);
+    setLocalPgn(previous.pgn);
     setSelected(null);
     setAnalysis(null);
     setAnalysisError("");

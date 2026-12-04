@@ -75,6 +75,7 @@ export class GameRoomService {
 
     const room = this.games.get(gameId);
     if (!room) return this.sendError(socket, "GAME_NOT_FOUND", "That game does not exist or has ended.");
+    if (room.result || room.game.isGameOver()) return this.sendError(socket, "GAME_ALREADY_FINISHED", "That game has already finished.");
     if (room.black) return this.sendError(socket, "GAME_FULL", "That game already has two players.");
     if (room.white.socketId === socket.id) return this.sendError(socket, "CANNOT_JOIN_OWN_GAME", "You created this game.");
 
@@ -159,7 +160,7 @@ export class GameRoomService {
     const gameId = this.socketGames.get(socket.id);
     const room = gameId ? this.games.get(gameId) : undefined;
     const player = room ? this.findPlayer(room, socket.id) : null;
-    if (!room || !player || room.result || room.game.isGameOver()) return this.sendError(socket, "CANNOT_RESIGN", "There is no active game to resign from.");
+    if (!room || !player || !room.black || room.result || room.game.isGameOver()) return this.sendError(socket, "CANNOT_RESIGN", "There is no active two-player game to resign from.");
     room.result = player.color === "w" ? "white-resigned" : "black-resigned";
     room.drawOfferBy = null;
     this.io.to(gameId!).emit("game:state", this.toSnapshot(room));

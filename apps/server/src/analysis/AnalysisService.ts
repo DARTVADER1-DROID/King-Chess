@@ -10,12 +10,37 @@ const MAX_DEPTH = 22;
 const MAX_FEN_LENGTH = 128;
 const MIN_ELO = 1320;
 const MAX_ELO = 3190;
-const CANDIDATE_LINES = 3;
+const DEFAULT_MULTIPV = 3;
+const MIN_MULTIPV = 1;
+const MAX_MULTIPV = 5;
+const MAX_PENDING_ANALYSES = 4;
+
+function createAbortError(): Error {
+  const error = new Error("Analysis request was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
 
 export class AnalysisService {
+  private queueTail: Promise<void> = Promise.resolve();
+  private pendingAnalyses = 0;
+
   constructor(private readonly engine: ChessEngine) {}
 
-  async analyze(input: unknown): Promise<AnalysisResponse> {
+  private enqueue<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (this.pendingAnalyses >= MAX_PENDING_ANALYSES) {
+      throw new AnalysisUnavailableError("Analysis capacity is full. Retry shortly.");
+    }
+    this.pendingAnalyses += 1;
+    const execution = this.queueTail.then(() => {
+      if (signal?.aborted) throw createAbortError();
+      return operation();
+    });
+    this.queueTail = execution.then(() => undefined, () => undefined);
+    return execution.finally(() => { this.pendingAnalyses -= 1; });
+  }
+
+  async analyze(input: unknown, signal?: AbortSignal): Promise<AnalysisResponse> {
     if (typeof input !== "object" || input === null || Array.isArray(input)) {
       throw new AnalysisInputError("Request body must be an object.");
     }
@@ -25,11 +50,15 @@ export class AnalysisService {
     }
     const depth = body.depth ?? 15;
     const elo = body.elo;
+    const multiPv = body.multiPv === undefined ? DEFAULT_MULTIPV : body.multiPv;
     if (!Number.isInteger(depth) || depth < MIN_DEPTH || depth > MAX_DEPTH) {
       throw new AnalysisInputError("Depth must be an integer between 1 and 22.");
     }
     if (elo !== undefined && (!Number.isInteger(elo) || elo < MIN_ELO || elo > MAX_ELO)) {
       throw new AnalysisInputError("Elo must be an integer between 1320 and 3190.");
+    }
+    if (!Number.isInteger(multiPv) || multiPv < MIN_MULTIPV || multiPv > MAX_MULTIPV) {
+      throw new AnalysisInputError("MultiPV must be an integer between 1 and 5.");
     }
 
     let chess: Chess;
@@ -39,11 +68,16 @@ export class AnalysisService {
     if (chess.isGameOver()) throw new AnalysisInputError("This position is already terminal.");
 
     try {
-      const result = elo === undefined
-        ? await this.engine.analyze(fen, depth, CANDIDATE_LINES)
-        : await this.engine.analyze(fen, depth, CANDIDATE_LINES, elo);
+      const result = await this.enqueue(() => {
+        if (signal) return this.engine.analyze(fen, depth, multiPv, elo, signal);
+        return elo === undefined
+          ? this.engine.analyze(fen, depth, multiPv)
+          : this.engine.analyze(fen, depth, multiPv, elo);
+      }, signal);
       return { fen, ...result };
     } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+      if (error instanceof AnalysisUnavailableError) throw error;
       throw new AnalysisUnavailableError(error instanceof Error ? error.message : "Analysis engine unavailable.");
     }
   }

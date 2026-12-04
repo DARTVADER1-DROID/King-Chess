@@ -43,7 +43,9 @@ export interface EngineScore {
   value: number;
   perspective: "side-to-move";
 }
-export interface AnalysisRequest { fen: string; depth?: number; elo?: number; }
+// MultiPV is bounded by the server; AI move selection requests one line while
+// interactive position analysis defaults to three candidate lines.
+export interface AnalysisRequest { fen: string; depth?: number; elo?: number; multiPv?: number; }
 export interface AnalysisLine {
   rank: number;
   move: string | null;
