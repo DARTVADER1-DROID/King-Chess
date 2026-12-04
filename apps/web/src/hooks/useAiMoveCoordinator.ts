@@ -41,10 +41,10 @@ export function useAiMoveCoordinator({
     })
       .then(async response => {
         const data = await response.json() as AnalysisResponse | { error?: string };
+        if (!active || !isCurrentGeneration(generation)) return;
         if (!response.ok) throw new Error("error" in data && data.error ? data.error : "Stockfish could not choose a move.");
         const result = data as AnalysisResponse;
         if (!result.bestMove) throw new Error("Stockfish did not return a legal move.");
-        if (!active || !isCurrentGeneration(generation)) return;
 
         if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(result.bestMove)) {
           throw new Error("Stockfish returned an invalid move.");
@@ -57,7 +57,7 @@ export function useAiMoveCoordinator({
         if (active && isCurrentGeneration(generation)) onMove(intent);
       })
       .catch(reason => {
-        if (active && reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
+        if (active && isCurrentGeneration(generation) && reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
       })
       .finally(() => { if (active) setThinking(false); });
 
