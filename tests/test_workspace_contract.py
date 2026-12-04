@@ -114,14 +114,17 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
         coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
         self.assertIn('enabled: page === "ai" && mode === "ai"', APP)
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...getAiStrengthSettings(elo) })', coordinator)
         self.assertIn('getAiMoveTimeMs', coordinator)
         self.assertIn("AI_RATING_OPTIONS", APP)
 
     def test_ai_difficulty_maps_to_bounded_time_budgets(self):
-        for rating, budget in ((1320, 200), (1500, 350), (1700, 500), (1900, 800), (2100, 1200), (2300, 1800), (2500, 2500), (2800, 2500), (3100, 2500)):
+        for rating, budget in ((400, 150), (600, 180), (800, 220), (1000, 260), (1200, 300), (1320, 200), (1500, 350), (1700, 500), (1900, 800), (2100, 1200), (2300, 1800), (2500, 2500), (2800, 2500), (3100, 2500)):
             self.assertRegex(AI_RATINGS, rf"\b{rating}\s*:\s*{budget}\b")
         self.assertIn("rating === null ? 2500", AI_RATINGS)
+        self.assertIn("export function getAiStrengthSettings", AI_RATINGS)
+        for skill in (0, 3, 6, 9, 12):
+            self.assertRegex(AI_RATINGS, rf": {skill}[,\\n]")
 
     def test_analysis_and_evaluation_components_remain_separate(self):
         self.assertIn('import EvaluationBar from "./components/EvaluationBar.js"', APP)
