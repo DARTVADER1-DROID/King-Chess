@@ -328,7 +328,7 @@ h1 em { color: var(--color-accent); font-style: normal; font-weight: 520; }
 .online-room-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .room-phase { display: inline-flex; align-items: center; padding: 6px 9px; border: 1px solid var(--color-border); border-radius: 99px; color: var(--color-text-secondary); font-size: 10px; font-weight: 650; white-space: nowrap; }
 .room-phase-waiting { background: var(--color-accent-subtle); color: var(--color-accent-text); }
-.room-phase-active { background: var(--color-success-subtle); color: var(--color-success); }
+.room-phase-active { background: var(--color-accent-soft); color: var(--color-success); }
 .room-phase-finished { background: var(--color-surface-muted); color: var(--color-text-secondary); }
 .online-player-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .online-player { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 12px; border: 1px solid var(--color-border-subtle); border-radius: 9px; background: var(--color-surface-subtle); }
