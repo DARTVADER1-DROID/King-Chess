@@ -62,10 +62,12 @@ export class AnalysisService {
     if (chess.isGameOver()) throw new AnalysisInputError("This position is already terminal.");
 
     try {
-      const result = await this.enqueue(
-        () => this.engine.analyze(fen, depth, CANDIDATE_LINES, elo, signal),
-        signal
-      );
+      const result = await this.enqueue(() => {
+        if (signal) return this.engine.analyze(fen, depth, CANDIDATE_LINES, elo, signal);
+        return elo === undefined
+          ? this.engine.analyze(fen, depth, CANDIDATE_LINES)
+          : this.engine.analyze(fen, depth, CANDIDATE_LINES, elo);
+      }, signal);
       return { fen, ...result };
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
