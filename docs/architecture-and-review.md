@@ -30,7 +30,7 @@ The browser owns presentation and local/AI game interaction. For online games, t
 | `apps/web/src/components/VariationPreview.tsx` | Controls non-destructive stepping through an analysis line; never commits moves to a game session. |
 | `apps/web/src/components/MoveHistory.tsx` | Semantic, read-only rendering of the current game move list. |
 | `apps/web/src/components/GameWorkspace.tsx` | Shared player strips, game action bar and status presentation. |
-| `apps/web/src/components/OnlineWorkspace.tsx` | Multiplayer lobby and room presentation; commands are injected as callbacks, with Socket.IO owned by the multiplayer hook. |
+| `apps/web/src/components/OnlineWorkspace.tsx` | Multiplayer lobby and room presentation; commands are injected as callbacks, with Socket.IO owned by the multiplayer hook. |\n| `apps/web/src/components/PlayerSettings.tsx` | Controlled player-preference presentation; App owns preference state and local-storage persistence. |
 | `apps/web/src/hooks/useMultiplayerGame.ts` | Socket.IO client lifecycle, event listeners and multiplayer commands. |
 | `apps/web/src/lib/api.ts` | Resolves the configured API base URL. |
 | `apps/server/src/domain/chess/ChessGame.ts` | Canonical chess position, legal moves, FEN/PGN and game status. |
@@ -45,6 +45,15 @@ The browser owns presentation and local/AI game interaction. For online games, t
 The intended dependency direction is transport → application/domain. The chess domain does not depend on Fastify or Socket.IO. The analysis service depends on an engine interface; Stockfish is an infrastructure adapter.
 
 The legacy `apps/server/src/game` modules are compatibility re-exports; new code should use the domain/application paths.
+
+## Frontend preferences and interaction accessibility
+
+- Player display name, default AI side, default Stockfish strength, position-analysis visibility and evaluation-bar visibility are controlled by App state and persisted in browser local storage.
+- `PlayerSettings` is a controlled presentation component; it does not read or write storage directly.
+- Preference switches expose accessible names, descriptions and current state through native button switch semantics.
+- AI side and strength choices expose selected state with `aria-pressed` and labelled control groups.
+- Keyboard focus remains visible on buttons, text inputs, selects and switches. Reduced-motion preferences are respected without changing application behavior.
+- Settings changes retain the existing storage keys and meanings; no account, cloud profile, new preference schema or server contract is introduced.
 
 ## Game modes and rules
 
