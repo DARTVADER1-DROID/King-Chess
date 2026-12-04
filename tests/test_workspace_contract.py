@@ -71,10 +71,34 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn("setRoom(current => current?.gameId === snapshot.gameId ? snapshot : current)", MULTIPLAYER_HOOK)
 
     def test_analysis_history_and_board_remain_present(self):
-        self.assertIn('{page === "analysis" && <section className="side-card analysis-card">', APP)
-        self.assertIn('{page === "history" && <section className="side-card moves-card history-card">', APP)
+        self.assertIn('{page === "analysis" && <AnalysisWorkspace', APP)
+        self.assertIn('{page === "history" && <MoveHistory', APP)
+        analysis = (ROOT / "apps/web/src/components/AnalysisWorkspace.tsx").read_text(encoding="utf-8")
+        history = (ROOT / "apps/web/src/components/MoveHistory.tsx").read_text(encoding="utf-8")
+        preview = (ROOT / "apps/web/src/components/VariationPreview.tsx").read_text(encoding="utf-8")
+        self.assertIn("score from the side-to-move perspective", analysis.lower())
+        self.assertIn("onCandidateSelect", analysis)
+        self.assertIn("role=\"list\"", history)
+        self.assertIn("onStepForward", preview)
+        self.assertIn("never commits a game move", preview)
         board = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
         self.assertIn('role="group" aria-label="Chess board"', board)
+
+
+    def test_analysis_history_and_variation_components_have_presentation_only_boundaries(self):
+        analysis = (ROOT / "apps/web/src/components/AnalysisWorkspace.tsx").read_text(encoding="utf-8")
+        history = (ROOT / "apps/web/src/components/MoveHistory.tsx").read_text(encoding="utf-8")
+        preview = (ROOT / "apps/web/src/components/VariationPreview.tsx").read_text(encoding="utf-8")
+        for source in (analysis, history, preview):
+            self.assertNotIn("fetch(", source)
+            self.assertNotIn("new Chess(", source)
+            self.assertNotIn("socket", source.lower())
+        self.assertIn("score from the side-to-move perspective", analysis.lower())
+        self.assertIn("aria-pressed", analysis)
+        self.assertIn('role="listitem"', history)
+        self.assertIn("onStepBack", preview)
+        self.assertIn("onStepForward", preview)
+        self.assertIn("onReturn", preview)
 
     def test_mobile_navigation_remains_scrollable(self):
         self.assertRegex(CSS, r'\.app-nav\s*\{[^}]*overflow-x:\s*auto')
