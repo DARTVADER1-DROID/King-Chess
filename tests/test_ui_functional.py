@@ -254,6 +254,44 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         for depth in ("Quick", "Standard", "Deep", "Very deep", "Maximum"):
             self.assertTrue(any(depth in label for label in rendered_depth_labels), depth)
 
+
+    def test_analysis_candidate_preview_is_non_destructive_and_keyboard_accessible(self):
+        initial_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        payload = {
+            "fen": initial_fen,
+            "bestMove": "e2e4",
+            "score": {"kind": "centipawns", "value": 32, "perspective": "side-to-move"},
+            "depth": 15,
+            "nodes": 123456,
+            "timeMs": 850,
+            "principalVariation": ["e2e4", "e7e5"],
+            "lines": [
+                {"rank": 1, "move": "e2e4", "score": {"kind": "centipawns", "value": 32, "perspective": "side-to-move"}, "depth": 15, "nodes": 123456, "timeMs": 850, "moves": ["e2e4", "e7e5"]},
+                {"rank": 2, "move": "d2d4", "score": {"kind": "centipawns", "value": 18, "perspective": "side-to-move"}, "depth": 15, "nodes": 123456, "timeMs": 850, "moves": ["d2d4", "d7d5"]},
+            ],
+        }
+        self.page.route("**/api/analysis", lambda route: route.fulfill(status=200, content_type="application/json", body=__import__("json").dumps(payload)))
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        self.page.get_by_role("button", name="Analyse position").click()
+        self.page.get_by_role("button", name="e2e4").wait_for()
+        self.assertTrue(self.page.get_by_text("+0.32 pawns").is_visible())
+        self.page.get_by_role("button", name="e2e4").click()
+        self.assertTrue(self.page.get_by_role("region", name="Variation preview, line 1").is_visible())
+        self.page.get_by_role("button", name="Next variation move").click()
+        self.page.get_by_role("button", name="e4 white p").wait_for()
+        self.page.get_by_role("button", name="Return to game").click()
+        self.page.get_by_role("button", name="e2 white p").wait_for()
+        self.assertEqual(self.page.locator(".history-card").count(), 0)
+        self.assertTrue(self.page.get_by_role("button", name="e2 white p").is_visible())
+
+    def test_analysis_depth_selection_and_empty_error_states_remain_clear(self):
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        depth = self.page.get_by_role("button", name="Very deep")
+        depth.click()
+        self.assertEqual(depth.get_attribute("aria-pressed"), "true")
+        self.page.get_by_role("button", name="Analyse position").click()
+        self.assertTrue(self.page.get_by_role("alert").filter(has_text="Engine unavailable").is_visible())
+
     def test_history_hides_board_but_retains_move_list_workspace(self):
         self.page.goto(f"{BASE_URL}/#history", wait_until="networkidle")
         self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 0)
