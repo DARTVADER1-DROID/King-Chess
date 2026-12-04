@@ -469,6 +469,49 @@ class WorkspaceFunctionalTests(unittest.TestCase):
 
 
 
+
+    def test_settings_controls_have_names_and_persist_preferences(self):
+        self.page.goto(f"{BASE_URL}/#settings", wait_until="networkidle")
+        analysis = self.page.get_by_role("switch", name="Position analysis")
+        evaluation = self.page.get_by_role("switch", name="Evaluation bar")
+        self.assertEqual(analysis.get_attribute("aria-checked"), "true")
+        self.assertEqual(evaluation.get_attribute("aria-checked"), "true")
+
+        self.page.locator(".settings-field input").fill("Knight Player")
+        selects = self.page.locator(".settings-field select")
+        selects.nth(0).select_option("w")
+        selects.nth(1).select_option("1900")
+        analysis.click()
+        evaluation.click()
+        self.page.reload(wait_until="networkidle")
+
+        self.assertEqual(self.page.locator(".settings-field input").input_value(), "Knight Player")
+        self.assertEqual(self.page.locator(".settings-field select").nth(0).input_value(), "w")
+        self.assertEqual(self.page.locator(".settings-field select").nth(1).input_value(), "1900")
+        self.assertEqual(self.page.get_by_role("switch", name="Position analysis").get_attribute("aria-checked"), "false")
+        self.assertEqual(self.page.get_by_role("switch", name="Evaluation bar").get_attribute("aria-checked"), "false")
+
+    def test_ai_choice_controls_expose_pressed_state_and_analysis_switch_name(self):
+        self.page.goto(f"{BASE_URL}/#ai", wait_until="networkidle")
+        white = self.page.get_by_role("button", name="White", exact=True)
+        black = self.page.get_by_role("button", name="Black", exact=True)
+        self.assertEqual(white.get_attribute("aria-pressed"), "true")
+        self.assertEqual(black.get_attribute("aria-pressed"), "false")
+        black.click()
+        self.assertEqual(white.get_attribute("aria-pressed"), "false")
+        self.assertEqual(black.get_attribute("aria-pressed"), "true")
+        self.assertEqual(self.page.get_by_role("switch", name="Position analysis").get_attribute("aria-checked"), "true")
+
+    def test_settings_select_and_switch_have_visible_keyboard_focus(self):
+        self.page.goto(f"{BASE_URL}/#settings", wait_until="networkidle")
+        rating = self.page.locator(".settings-field select").nth(1)
+        rating.focus()
+        self.assertEqual(rating.evaluate("(element) => getComputedStyle(element).outlineStyle"), "solid")
+        toggle = self.page.get_by_role("switch", name="Evaluation bar")
+        toggle.focus()
+        self.assertEqual(toggle.evaluate("(element) => getComputedStyle(element).outlineStyle"), "solid")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
