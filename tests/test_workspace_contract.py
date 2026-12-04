@@ -123,8 +123,8 @@ class WorkspaceContractTests(unittest.TestCase):
             self.assertRegex(AI_RATINGS, rf"\b{rating}\s*:\s*{budget}\b")
         self.assertIn("rating === null ? 2500", AI_RATINGS)
         self.assertIn("export function getAiStrengthSettings", AI_RATINGS)
-        for skill in (0, 3, 6, 9, 12):
-            self.assertRegex(AI_RATINGS, rf": {skill}[,\\n]")
+        for rating, skill in ((400, 0), (600, 3), (800, 6), (1000, 9), (1200, 12)):
+            self.assertRegex(AI_RATINGS, rf"\\b{rating}: {skill}\\b")
 
     def test_analysis_and_evaluation_components_remain_separate(self):
         self.assertIn('import EvaluationBar from "./components/EvaluationBar.js"', APP)
