@@ -104,9 +104,11 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('const fen = multiplayer.room?.fen ?? session.fen', APP)
 
     def test_ai_stale_responses_are_guarded_by_session_generation(self):
-        self.assertIn('const requestGeneration = session.generation', APP)
-        self.assertIn('session.isCurrentGeneration(requestGeneration)', APP)
-        self.assertIn('session.resetSession()', APP)
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn("generation, isCurrentGeneration", coordinator)
+        self.assertIn("isCurrentGeneration(generation)", coordinator)
+        self.assertIn("controller.abort()", coordinator)
+        self.assertIn("session.resetSession()", APP)
 
     def test_shared_board_is_presentational_and_semantic(self):
         source = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
@@ -136,6 +138,17 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn("const exhaustive: never = action", source)
         hook = (ROOT / "apps/web/src/hooks/useGameSession.ts").read_text(encoding="utf-8")
         self.assertIn("generationRef.current += 1", hook)
+
+
+    def test_ai_request_lifecycle_is_isolated_from_app_composition(self):
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn('fetch(apiUrl("/api/analysis")', coordinator)
+        self.assertIn('depth: 22, multiPv: 1', coordinator)
+        self.assertIn('setRetryCount(count => count + 1)', coordinator)
+        self.assertIn('controller.abort()', coordinator)
+        self.assertIn('next.move({', coordinator)
+        self.assertIn('onMove(next.fen(), next.pgn())', coordinator)
+        self.assertNotIn('useMultiplayerGame', coordinator)
 
 
 if __name__ == "__main__":
