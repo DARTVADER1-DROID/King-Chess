@@ -402,6 +402,71 @@ class WorkspaceFunctionalTests(unittest.TestCase):
                     self.assertEqual(self.page.locator('[aria-label="Chess board"]').count(), 1)
 
 
+    def test_switching_ai_side_exits_variation_preview_and_unlocks_board(self):
+        result = {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "bestMove": "e7e5",
+            "score": {"kind": "centipawns", "value": 20, "perspective": "side-to-move"},
+            "depth": 15,
+            "nodes": 100,
+            "timeMs": 10,
+            "principalVariation": ["e2e4", "e7e5"],
+            "lines": [{
+                "rank": 1,
+                "move": "e2e4",
+                "score": {"kind": "centipawns", "value": 20, "perspective": "side-to-move"},
+                "depth": 15,
+                "nodes": 100,
+                "timeMs": 10,
+                "moves": ["e2e4", "e7e5"],
+            }],
+        }
+        self.page.route(
+            "**/api/analysis",
+            lambda route: route.fulfill(status=200, content_type="application/json", body=__import__("json").dumps(result)),
+        )
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        self.page.get_by_role("button", name="Analyse position").click()
+        self.page.get_by_role("button", name="e2e4").wait_for(timeout=5000)
+        self.page.get_by_role("button", name="e2e4").click()
+        self.assertTrue(self.page.locator(".variation-preview").is_visible())
+
+        self.page.get_by_role("button", name="Play vs AI").click()
+        self.page.get_by_role("button", name="White", exact=True).click()
+        self.assertEqual(self.page.locator(".variation-preview").count(), 0)
+
+        self.page.get_by_role("button", name="e2 white p", exact=True).click()
+        self.page.get_by_role("button", name="e4", exact=True).click()
+        self.page.get_by_role("button", name="e4 white p", exact=True).wait_for()
+
+    def test_manual_analysis_is_cancelled_when_workspace_changes(self):
+        pending_routes = []
+        self.page.route("**/api/analysis", lambda route: pending_routes.append(route))
+        self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
+        with self.page.expect_request("**/api/analysis", timeout=5000):
+            self.page.get_by_role("button", name="Analyse position").click()
+        self.assertEqual(len(pending_routes), 1)
+        self.assertTrue(self.page.get_by_role("button", name="Analysing…").is_visible())
+
+        # Changing workspace invalidates and aborts the pending manual request.
+        self.page.get_by_role("button", name="Play vs AI").click()
+        self.page.get_by_role("button", name="Black", exact=True).click()
+        self.assertEqual(self.heading(), "Play vs Stockfish.")
+        self.assertEqual(self.page.locator(".analysis-result").count(), 0)
+        self.assertEqual(self.page.get_by_role("button", name="Analysing…").count(), 0)
+
+        # A late completion must not restore results from the old workspace.
+        try:
+            pending_routes[0].fulfill(
+                status=200,
+                content_type="application/json",
+                body='{"bestMove":"e2e4","score":{"kind":"centipawns","value":30,"perspective":"side-to-move"},"depth":15,"nodes":100,"timeMs":10,"principalVariation":["e2e4"],"lines":[]}',
+            )
+        except Exception:
+            # The browser may already have closed the intercepted request on abort.
+            pass
+        self.assertEqual(self.page.locator(".analysis-result").count(), 0)
+
     def _assert_promotion_choice_and_undo(self, piece, expected_label):
         moves = (
             ("a2 white p", "a4"),
