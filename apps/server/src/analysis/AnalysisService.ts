@@ -50,7 +50,7 @@ export class AnalysisService {
     }
     const depth = body.depth ?? 15;
     const elo = body.elo;
-    const multiPv = body.multiPv ?? DEFAULT_MULTIPV;
+    const multiPv = body.multiPv === undefined ? DEFAULT_MULTIPV : body.multiPv;
     if (!Number.isInteger(depth) || depth < MIN_DEPTH || depth > MAX_DEPTH) {
       throw new AnalysisInputError("Depth must be an integer between 1 and 22.");
     }
