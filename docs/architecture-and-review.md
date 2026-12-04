@@ -60,7 +60,7 @@ The legacy `apps/server/src/game` modules are compatibility re-exports; new code
 
 ### AI
 
-The client maintains the interactive game position and requests an AI move from the server-side Stockfish engine. The player can select White or Black; when the player chooses Black, the AI makes the opening move. Current presets select search depth only: Easy 5, Club 10, Strong 15, Expert 20 and Maximum 22. They are not calibrated Elo tiers and do not currently use Stockfish's UCI Elo limiter.
+The client maintains the interactive game position and requests an AI move from the server-side Stockfish engine. The player can select White or Black; when the player chooses Black, the AI makes the opening move. Bot presets retain their Stockfish UCI Elo limiter and now select a bounded per-move time budget (200–2500 ms). AI requests use one MultiPV line and `go movetime`; manual analysis remains depth-based and retains its existing candidate-line behavior. These time budgets are responsiveness targets, not calibrated Elo guarantees.
 
 ### Local
 
@@ -83,12 +83,12 @@ For local and AI games, the draw control ends the game immediately as a draw; it
 1. The frontend sends the current FEN and selected depth to `POST /api/analysis`.
 2. `AnalysisService` validates the request, parses the FEN with chess.js, rejects terminal positions and normalizes the FEN.
 3. The service calls the `ChessEngine` port.
-4. `UciStockfishEngine` lazily starts the configured executable, performs UCI initialization, sets MultiPV to three and searches to the requested depth.
+4. `UciStockfishEngine` lazily starts the configured executable, performs UCI initialization, sets the requested MultiPV and searches either to a requested depth (manual analysis) or a bounded move-time budget (AI opponent).
 5. The adapter returns best move, score, completed depth, nodes, engine time, principal variation and candidate lines.
 
 Important details:
 
-- Allowed depth is 1–22; default is 15.
+- Allowed depth is 1–22; default is 15. AI opponent requests additionally accept a bounded `moveTimeMs` from 100 to 5000 ms; the current frontend difficulty budgets range from 200 to 2500 ms.
 - Candidate count defaults to three and is configurable from one through five.
 - Scores are from the side-to-move perspective, not always White's perspective.
 - One shared engine process supports one active search. `AnalysisService` serializes requests with a maximum of four pending/active requests; excess work is rejected with HTTP 503.
@@ -208,6 +208,6 @@ A passing unit suite does not replace:
 
 - Keep the server authoritative for online chess moves.
 - Consider Stockfish WASM in a Web Worker for local client-side analysis to move compute off the API; benchmark device performance and battery/thermal impact before switching.
-- Keep analysis and opponent difficulty independent. A future opponent Elo limiter should be calibrated with automated games rather than assigning assumed Elo labels to depth values.
+- Keep manual analysis depth and AI opponent time budgets independent. Current AI time budgets improve responsiveness but are not calibrated Elo guarantees; use automated match testing before making rating-accuracy claims.
 - Add accounts only as a separate milestone with dedicated PostgreSQL, migrations, authentication hardening and tests.
 - Do not introduce Redis, PostgreSQL or multiple API instances until persistence/reconnect/scaling requirements are approved.
