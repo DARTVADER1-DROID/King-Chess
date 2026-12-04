@@ -47,6 +47,7 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('{page === "online" && <section className="multiplayer-panel">', APP)
         self.assertIn('{page === "settings" && <PlayerSettings', APP)
         self.assertIn("undoLastTurn(localPgn, fen, mode, aiColor)", APP)
+        self.assertIn("session.applyMove({ from: selected, to: square })", APP)
         self.assertIn('multiplayer.submitMove(room.gameId, selected, square)', APP)
 
     def test_analysis_history_and_board_remain_present(self):

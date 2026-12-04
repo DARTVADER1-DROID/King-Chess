@@ -160,12 +160,12 @@ export default function App() {
   const boardHistory = boardGame.history({ verbose: true });
   const boardLastMove = boardHistory[boardHistory.length - 1];
   const room = multiplayer.room;
-  const commitAiMove = useCallback((nextFen: string, nextPgn: string) => {
-    session.commitPosition(nextFen, nextPgn);
+  const commitAiMove = useCallback((intent: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
+    session.applyMove(intent);
     setAnalysis(null);
     setPreviewCandidate(null);
     setPreviewPly(0);
-  }, [session.commitPosition]);
+  }, [session.applyMove]);
   const aiMove = useAiMoveCoordinator({
     enabled: page === "ai" && mode === "ai" && !room && !localResult && game.turn() === aiColor && !game.isGameOver(),
     fen, pgn: localPgn, elo: aiRating, generation: session.generation,
@@ -303,8 +303,7 @@ export default function App() {
         multiplayer.submitMove(room.gameId, selected, square);
       } else {
         try {
-          game.move({ from: selected, to: square });
-          session.commitPosition(game.fen(), game.pgn());
+          session.applyMove({ from: selected, to: square });
           setAnalysis(null);
           setPreviewCandidate(null);
           setPreviewPly(0);
@@ -336,11 +335,7 @@ export default function App() {
       multiplayer.submitMove(room.gameId, pending.from, pending.to, promotion);
     } else {
       try {
-        const next = new Chess();
-        if (localPgn) next.loadPgn(localPgn);
-        else next.load(fen);
-        next.move({ from: pending.from, to: pending.to, promotion });
-        session.commitPosition(next.fen(), next.pgn());
+        session.applyMove({ from: pending.from, to: pending.to, promotion });
         setAnalysis(null);
         setAnalysisError("");
         setPreviewCandidate(null);

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Chess } from "chess.js";
 import type { AnalysisResponse } from "@king-chess/shared";
 import { apiUrl } from "../lib/api.js";
 
@@ -10,7 +9,7 @@ type AiMoveCoordinatorOptions = {
   elo: number | null;
   generation: number;
   isCurrentGeneration: (generation: number) => boolean;
-  onMove: (fen: string, pgn: string) => void;
+  onMove: (intent: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => void;
 };
 
 /** Owns Stockfish move requests, cancellation, retry and stale-session protection. */
@@ -45,15 +44,15 @@ export function useAiMoveCoordinator({
         if (!result.bestMove) throw new Error("Stockfish did not return a legal move.");
         if (!active || !isCurrentGeneration(generation)) return;
 
-        const next = new Chess();
-        if (pgn) next.loadPgn(pgn);
-        else next.load(fen);
-        next.move({
+        if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(result.bestMove)) {
+          throw new Error("Stockfish returned an invalid move.");
+        }
+        const intent = {
           from: result.bestMove.slice(0, 2),
           to: result.bestMove.slice(2, 4),
-          promotion: (result.bestMove[4] as "q" | "r" | "b" | "n" | undefined) ?? "q"
-        });
-        if (active && isCurrentGeneration(generation)) onMove(next.fen(), next.pgn());
+          ...(result.bestMove[4] ? { promotion: result.bestMove[4] as "q" | "r" | "b" | "n" } : {})
+        };
+        if (active && isCurrentGeneration(generation)) onMove(intent);
       })
       .catch(reason => {
         if (active && reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
