@@ -2,6 +2,12 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface, type Interface } from "node:readline";
 import type { ChessEngine, EngineAnalysis, EngineScore } from "../../analysis/engine/EnginePort.js";
 
+function createAbortError(): Error {
+  const error = new Error("Analysis request was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
+
 interface UciInfo {
   multipv?: number;
   depth?: number;
@@ -133,11 +139,13 @@ export class UciStockfishEngine implements ChessEngine {
     return response;
   }
 
-  async analyze(fen: string, depth: number, multiPv = 3, elo?: number): Promise<EngineAnalysis> {
+  async analyze(fen: string, depth: number, multiPv = 3, elo?: number, signal?: AbortSignal): Promise<EngineAnalysis> {
+    if (signal?.aborted) throw createAbortError();
     if (this.busy) throw new Error("The analysis engine is busy. Retry shortly.");
     this.busy = true;
     try {
       await this.start();
+      if (signal?.aborted) throw createAbortError();
       if (!this.child) throw new Error("Stockfish is unavailable.");
       this.latestInfos.clear();
       this.lineBuffer = [];
@@ -145,15 +153,26 @@ export class UciStockfishEngine implements ChessEngine {
       this.child.stdin.write("setoption name MultiPV value " + candidateCount + "\n");
       for (const command of buildUciStrengthCommands(elo)) this.child.stdin.write(command + "\n");
       await this.commandAndWait("isready", line => line === "readyok");
+      if (signal?.aborted) throw createAbortError();
       this.child.stdin.write("position fen " + fen + "\n");
       const response = this.waitForLine(line => line.startsWith("bestmove "));
+      const stopSearch = () => {
+        try { this.child?.stdin.write("stop\n"); } catch { /* engine already exited */ }
+      };
+      signal?.addEventListener("abort", stopSearch, { once: true });
       this.child.stdin.write("go depth " + depth + "\n");
       let bestLine: string;
-      try { bestLine = await response; }
-      catch (error) {
-        this.child?.stdin.write("stop\n");
-        try { await this.waitForLine(line => line.startsWith("bestmove "), 5000); } catch { /* engine may have exited */ }
+      try {
+        bestLine = await response;
+        if (signal?.aborted) throw createAbortError();
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError")) {
+          stopSearch();
+          try { await this.waitForLine(line => line.startsWith("bestmove "), 5000); } catch { /* engine may have exited */ }
+        }
         throw error;
+      } finally {
+        signal?.removeEventListener("abort", stopSearch);
       }
       const bestMove = bestLine.split(/\s+/)[1];
       const lines = [...this.latestInfos.entries()]
