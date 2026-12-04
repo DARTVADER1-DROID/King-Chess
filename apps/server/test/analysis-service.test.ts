@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AnalysisInputError, AnalysisService } from "../src/analysis/AnalysisService.js";
+import { AnalysisInputError, AnalysisService, AnalysisUnavailableError } from "../src/analysis/AnalysisService.js";
 import type { ChessEngine } from "../src/analysis/engine/EnginePort.js";
 
 const fakeEngine: ChessEngine = {
@@ -96,7 +96,7 @@ test("bounds the analysis queue instead of accepting unlimited work", async () =
   const accepted = Array.from({ length: 4 }, () => service.analyze({ fen: START_FEN, depth: 5 }));
   await assert.rejects(
     () => service.analyze({ fen: START_FEN, depth: 5 }),
-    error => error instanceof Error && error.name === "AnalysisUnavailableError"
+    error => error instanceof AnalysisUnavailableError
   );
   release();
   await Promise.all(accepted);
