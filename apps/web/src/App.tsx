@@ -8,6 +8,9 @@ import EvaluationBar from "./components/EvaluationBar.js";
 import PromotionDialog from "./components/PromotionDialog.js";
 import { AI_RATING_OPTIONS, readStoredAiRating } from "./lib/aiRatings.js";
 import { undoLastTurn } from "./lib/undoGame.js";
+import { useAppNavigation } from "./hooks/useAppNavigation.js";
+import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
+import AppShell from "./components/AppShell.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const START_FEN = new Chess().fen();
@@ -60,31 +63,17 @@ function evaluationBarData(result: AnalysisResponse | null, sideToMove: "w" | "b
 
 type PromotionPiece = NonNullable<SubmitMoveRequest["promotion"]>;
 type PendingPromotion = { from: Square; to: Square; fen: string; gameId: string | null; color: "w" | "b" };
-type AppPage = "ai" | "local" | "online" | "analysis" | "history" | "settings";
-const PAGE_FROM_HASH = (): AppPage => {
-  const value = window.location.hash.replace(/^#/, "");
-  return (["ai", "local", "online", "analysis", "history", "settings"] as const).includes(value as AppPage) ? value as AppPage : "ai";
-};
-
 export default function App() {
-  const [page, setPage] = useState<AppPage>(PAGE_FROM_HASH);
-  const [mode, setMode] = useState<"ai" | "online" | "local">(() => PAGE_FROM_HASH() === "online" ? "online" : PAGE_FROM_HASH() === "ai" ? "ai" : "local");
-  const navigate = (next: AppPage) => { window.location.hash = next; setPage(next); };
+  const { page, navigate } = useAppNavigation();
+  const [mode, setMode] = useState<PlayMode>(() => {
+    const initialPage = pageFromHash(window.location.hash);
+    return initialPage === "online" ? "online" : initialPage === "ai" ? "ai" : "local";
+  });
+  // Preserve the existing deep-link policy while keeping route ownership out
+  // of game-session state and out of the navigation hook.
   useEffect(() => {
-    const sync = () => {
-      const nextPage = PAGE_FROM_HASH();
-      setPage(nextPage);
-
-      // Deep links and browser history navigation must keep the active game
-      // mode aligned with the play workspace. Otherwise #local can render the
-      // local page while playSquare still applies AI-mode turn rules.
-      if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
-        setMode(nextPage);
-      }
-    };
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
+    if (page === "ai" || page === "local" || page === "online") setMode(page);
+  }, [page]);
   const [fen, setFen] = useState(START_FEN);
   const [localPgn, setLocalPgn] = useState("");
   const [selected, setSelected] = useState<Square | null>(null);
@@ -249,7 +238,7 @@ export default function App() {
     return () => { active = false; controller.abort(); };
   }, [page, mode, room, fen, localPgn, aiRating, aiRetry, aiColor, localResult]);
 
-  function changeMode(nextMode: "ai" | "online" | "local") {
+  function changeMode(nextMode: PlayMode) {
     if (nextMode === mode) { navigate(nextMode); return; }
     if (room) multiplayer.leaveGame();
     setMode(nextMode);
@@ -463,33 +452,17 @@ export default function App() {
       .catch(() => setCopied(false));
   }
 
+  function selectWorkspace(nextPage: AppPage) {
+    if (nextPage === "ai" || nextPage === "local" || nextPage === "online") {
+      changeMode(nextPage);
+      return;
+    }
+    if (nextPage === "analysis") setAnalysisEnabled(true);
+    navigate(nextPage);
+  }
+
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#ai" aria-label="King Chess home">
-          <span className="brand-mark">♔</span>
-          <span>KING<span className="brand-light">CHESS</span></span>
-        </a>
-        <nav className="app-nav" aria-label="Main navigation">
-          <button className={page === "ai" ? "nav-link active" : "nav-link"} onClick={() => changeMode("ai")}>Play vs AI</button>
-          <button className={page === "local" ? "nav-link active" : "nav-link"} onClick={() => changeMode("local")}>Local</button>
-          <button className={page === "online" ? "nav-link active" : "nav-link"} onClick={() => changeMode("online")}>Online</button>
-          <button className={page === "analysis" ? "nav-link active" : "nav-link"} onClick={() => { setAnalysisEnabled(true); navigate("analysis"); }}>Analysis</button>
-          <button className={page === "history" ? "nav-link active" : "nav-link"} onClick={() => navigate("history")}>History</button>
-          <button className={page === "settings" ? "nav-link active" : "nav-link"} onClick={() => navigate("settings")}>Settings</button>
-        </nav>
-        <div className={`api-pill ${apiStatus}`}><i />{apiStatus === "checking" ? "Connecting" : apiStatus === "online" ? "Server online" : "Server offline"}</div>
-      </header>
-
-      <section className="page-heading">
-        <div>
-          <p className="eyebrow">KING CHESS WORKSPACE</p>
-          <h1>{page === "analysis" ? <>Position <em>analysis.</em></> : page === "history" ? <>Move <em>history.</em></> : page === "settings" ? <>Player <em>settings.</em></> : page === "online" ? <>Play <em>online.</em></> : page === "local" ? <>Local <em>match.</em></> : <>Play vs <em>Stockfish.</em></>}</h1>
-          <p className="subtitle">{page === "analysis" ? "Explore engine evaluations, candidate moves and variations in a dedicated analysis workspace." : page === "history" ? "Review the moves from your current game without the distractions of play controls." : page === "settings" ? "Configure your player identity, bot strength and analysis preferences." : page === "online" ? "Create a room or join a friend using an invite code." : page === "local" ? "Two players. One board. Take turns on the same device." : "Challenge Stockfish and sharpen your game."}</p>
-        </div>
-        <div className="heading-chip"><span>♟</span> {page.toUpperCase()}</div>
-      </section>
-
+    <AppShell page={page} apiStatus={apiStatus} onNavigate={selectWorkspace}>
       {page === "ai" && <section className="mode-options">
         {mode === "ai" && <div className="ai-difficulty">
           <span className="mode-option-label">PLAY AS</span>
@@ -710,7 +683,6 @@ export default function App() {
         onSelect={completePromotion}
         onCancel={() => setPendingPromotion(null)}
       />}
-      <footer className="app-footer">KING CHESS <span>·</span> Independent play, analysis and review workspaces</footer>
-    </main>
+    </AppShell>
   );
 }
