@@ -75,6 +75,9 @@ export function useMultiplayerGame() {
     });
 
     return () => {
+      socket.io.off("reconnect_attempt");
+      socket.io.off("reconnect");
+      socket.io.off("reconnect_failed");
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
