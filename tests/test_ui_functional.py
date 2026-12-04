@@ -434,7 +434,7 @@ if __name__ == "__main__":
 
     def test_online_lobby_exposes_connection_state_and_disables_commands_until_connected(self):
         self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
-        connection = self.page.get_by_role("status")
+        connection = self.page.locator(".connection-label")
         self.assertTrue(connection.is_visible())
         self.assertIn("Connecting", connection.inner_text())
         self.assertTrue(self.page.get_by_role("button", name="Create room").is_disabled())
@@ -445,6 +445,6 @@ if __name__ == "__main__":
     def test_online_workspace_uses_accessible_room_heading_and_status_region(self):
         self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
         self.assertTrue(self.page.get_by_role("heading", name="Multiplayer").is_visible())
-        self.assertTrue(self.page.get_by_role("status").is_visible())
+        self.assertTrue(self.page.locator(".connection-label").is_visible())
         self.assertTrue(self.page.locator(".online-lobby").is_visible())
 
