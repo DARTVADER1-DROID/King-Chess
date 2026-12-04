@@ -16,8 +16,10 @@ import { useAppNavigation } from "./hooks/useAppNavigation.js";
 import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
 import OnlineWorkspace from "./components/OnlineWorkspace.js";
+import AnalysisWorkspace from "./components/AnalysisWorkspace.js";
+import MoveHistory from "./components/MoveHistory.js";
+import VariationPreview from "./components/VariationPreview.js";
 
-const ARROW_COLORS = ["#16a34a", "#d69e2e", "#e07a36"];
 const DEPTHS = [
   { value: 5, label: "Quick" },
   { value: 10, label: "Standard" },
@@ -25,17 +27,6 @@ const DEPTHS = [
   { value: 20, label: "Very deep" },
   { value: 22, label: "Maximum" }
 ];
-
-function scoreLabel(result: AnalysisResponse): string {
-  if (!result.score) return "Evaluation unavailable";
-  if (result.score.kind === "mate") {
-    return result.score.value > 0
-      ? `Mate in ${result.score.value}`
-      : `Mated in ${Math.abs(result.score.value)}`;
-  }
-  const pawns = result.score.value / 100;
-  return `${pawns > 0 ? "+" : ""}${pawns.toFixed(2)}`;
-}
 
 function evaluationBarData(result: AnalysisResponse | null, sideToMove: "w" | "b") {
   if (!result?.score) return { label: "—", whitePercent: 50 };
@@ -437,15 +428,11 @@ export default function App() {
               onPreviewLine={index => { setPreviewCandidate(index); setPreviewPly(1); setSelected(null); }} />
           </div>
           {analysisEnabled && previewCandidate !== null && analysis?.lines[previewCandidate] && (
-            <div className="variation-preview">
-              <div><strong>Previewing line {previewCandidate + 1}</strong><small>{analysis.lines[previewCandidate].moves.join("  ")}</small></div>
-              <div className="variation-controls">
-                <button className="quiet-button" onClick={() => setPreviewPly(value => Math.max(0, value - 1))} disabled={previewPly === 0}>←</button>
-                <span>{previewPly}/{analysis.lines[previewCandidate].moves.length}</span>
-                <button className="quiet-button" onClick={() => setPreviewPly(value => Math.min(analysis.lines[previewCandidate].moves.length, value + 1))} disabled={previewPly >= analysis.lines[previewCandidate].moves.length}>→</button>
-                <button className="quiet-button" onClick={() => { setPreviewCandidate(null); setPreviewPly(0); }}>Return</button>
-              </div>
-            </div>
+            <VariationPreview lineNumber={previewCandidate + 1}
+              moves={analysis.lines[previewCandidate].moves} ply={previewPly}
+              onStepBack={() => setPreviewPly(value => Math.max(0, value - 1))}
+              onStepForward={() => setPreviewPly(value => Math.min(analysis.lines[previewCandidate!].moves.length, value + 1))}
+              onReturn={() => { setPreviewCandidate(null); setPreviewPly(0); }} />
           )}
 
           <PlayerStrip className="board-player board-bottomline" color="white"
@@ -472,53 +459,21 @@ export default function App() {
             resultNotice={finalResult ? "Game finished. Start a new game to play again." : undefined}
             aiError={mode === "ai" ? aiError : undefined} onRetryAi={aiMove.retry} />}
 
-          {page === "history" && <section className="side-card moves-card history-card">
-            <div className="card-title-row"><div><p className="eyebrow">MOVE TRACKER</p><h2>Move history</h2></div><span className="count-tag">{history.length}</span></div>
-            <div className="move-list">
-              {history.length === 0 ? <p className="empty-state">Your moves will appear here.</p> :
-                Array.from({ length: Math.ceil(history.length / 2) }, (_, index) => (
-                  <div className="move-row" key={index}>
-                    <span className="move-number">{index + 1}.</span>
-                    <span>{history[index * 2] ?? "—"}</span>
-                    <span>{history[index * 2 + 1] ?? "…"}</span>
-                  </div>
-                ))}
-            </div>
-          </section>}
+          {page === "history" && <MoveHistory moves={history} />}
 
-          {page === "analysis" && <section className="side-card analysis-card">
-            <div className="card-title-row"><div><p className="eyebrow">POWERED BY STOCKFISH</p><h2>Position analysis</h2></div><span className="engine-icon">⌁</span></div>
-            <label className="field-label" htmlFor="depth">Analysis depth</label>
-            <div className="depth-options" id="depth">
-              {DEPTHS.map(item => <button key={item.value} className={depth === item.value ? "depth-option active" : "depth-option"} onClick={() => { setDepth(item.value); setAnalysis(null); setPreviewCandidate(null); setPreviewPly(0); }}>{item.label}<small>{item.value}</small></button>)}
-            </div>
-            <button className="analyze-button" onClick={analyzePosition} disabled={!analysisEnabled || analyzing || aiThinking || game.isGameOver() || !!finalResult}>
-              {analyzing ? <><span className="spinner" /> Analysing…</> : <>Analyse position <span>→</span></>}
-            </button>
-            {analysisEnabled && analysisError && <p className="analysis-error" role="alert">{analysisError}</p>}
-            {analysisEnabled && analysis && <div className="analysis-result" aria-live="polite">
-              <div className="evaluation"><span>Evaluation</span><strong>{scoreLabel(analysis)}{analysis.score?.kind === "centipawns" ? " pawns" : ""}</strong></div>
-              <div className="stat-row"><span>Best move</span><strong>{analysis.bestMove ?? "—"}</strong></div>
-              {analysis.lines?.length > 0 && (
-                <div className="candidate-list">
-                  <span className="candidate-heading">Top candidate moves · tap to preview</span>
-                  {analysis.lines.map((line, index) => (
-                    <button key={line.rank} className={previewCandidate === index ? "candidate-row active" : "candidate-row"} onClick={() => { setPreviewCandidate(index); setPreviewPly(1); setSelected(null); }}>
-                      <span className="candidate-rank" style={{ color: ARROW_COLORS[index % ARROW_COLORS.length] }}>{line.rank}</span>
-                      <strong>{line.move ?? "—"}</strong>
-                      <span>{line.score?.kind === "mate" ? `M${line.score.value}` : line.score ? (line.score.value / 100).toFixed(2) : "—"}</span>
-                      <i style={{ background: ARROW_COLORS[index % ARROW_COLORS.length] }} />
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="stat-row"><span>Nodes</span><strong>{analysis.nodes?.toLocaleString() ?? "—"}</strong></div>
-              <div className="stat-row"><span>Time</span><strong>{analysis.timeMs == null ? "—" : `${analysis.timeMs} ms`}</strong></div>
-              <div className="pv-line"><span>Principal variation</span><p>{analysis.principalVariation.join("  ") || "No line returned"}</p></div>
-              <small className="score-note">Score from the side-to-move perspective · depth {analysis.depth}</small>
-            </div>}
-            <p className="engine-note">Deeper searches take longer. Engine availability depends on the server Stockfish installation.</p>
-          </section>}
+          {page === "analysis" && <AnalysisWorkspace
+            analysis={analysis}
+            analyzing={analyzing}
+            enabled={analysisEnabled}
+            error={analysisError}
+            depth={depth}
+            depthOptions={DEPTHS}
+            disabled={aiThinking || game.isGameOver() || !!finalResult}
+            previewCandidate={previewCandidate}
+            onDepthChange={value => { setDepth(value); setAnalysis(null); setPreviewCandidate(null); setPreviewPly(0); }}
+            onAnalyze={analyzePosition}
+            onCandidateSelect={index => { setPreviewCandidate(index); setPreviewPly(1); setSelected(null); }}
+          />}
         </aside>
       </section>}
       {page === "settings" && <PlayerSettings
