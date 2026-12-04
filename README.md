@@ -137,4 +137,5 @@ The Render Blueprint is `render.yaml`; service configuration and smoke-test inst
 
 - [Deployment guide](DEPLOYMENT.md)
 - [Architecture, code review and known limitations](docs/architecture-and-review.md)
+- [Release readiness assessment and gates](docs/release-readiness.md)
 - [Operations, pause state and future work](docs/operations-and-roadmap.md)
