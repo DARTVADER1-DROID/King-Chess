@@ -33,6 +33,7 @@ test("uses a bounded movetime command for AI turns and preserves depth searches 
 
 test("builds Stockfish Elo-limited UCI commands for a selected rating", () => {
   assert.deepEqual(buildUciStrengthCommands(1900), [
+    "setoption name Skill Level value 20",
     "setoption name UCI_LimitStrength value true",
     "setoption name UCI_Elo value 1900"
   ]);
@@ -47,6 +48,7 @@ test("disables Elo limiting and applies Skill Level for beginner opponents", () 
 
 test("disables Elo limiting for unrestricted maximum strength", () => {
   assert.deepEqual(buildUciStrengthCommands(), [
+    "setoption name Skill Level value 20",
     "setoption name UCI_LimitStrength value false"
   ]);
 });
