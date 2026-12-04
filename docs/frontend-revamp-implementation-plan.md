@@ -1085,7 +1085,7 @@ The plan was rechecked through the following review passes before being made ava
 The plan defines product scope, current baseline, route model, visual language, six screen specifications, component contracts, state ownership, HTTP and Socket.IO invariants, accessibility, responsive matrix, performance constraints, test matrix, implementation phases, exit criteria, risks, rollback and review checklist.
 
 ### Pass G — SOLID review and source-specific state audit
-- Re-read the complete 972-line plan against the five SOLID principles.
+- Re-read the complete plan, including the screen specifications, state ownership, component contracts and SOLID addendum, against all five principles.
 - Compared the proposed state ownership and hook boundaries with the current 717-line App.tsx and current multiplayer hook.
 - Identified and resolved the ambiguous AI/local position owner, duplicated online FEN/PGN state risk, and distinction between current workspace and active game mode.
 - Added explicit SRP/OCP/LSP/ISP/DIP guardrails, dependency direction, canonical-state invariants and test expectations.
@@ -1100,6 +1100,3 @@ The plan is now an implementation-ready architectural contract subject to the ev
 Approve this plan as the implementation contract for the frontend revamp. Implement it in the phases above, beginning with design tokens and the app shell, then the shared board/game workspace. Preserve the current product's strengths and reliability fixes; improve the presentation and boundaries around them rather than replacing the foundations.
 
 This document does not implement the redesign, modify server behavior, alter shared contracts, merge code or deploy services.
-
-
----
