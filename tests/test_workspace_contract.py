@@ -134,7 +134,8 @@ class WorkspaceContractTests(unittest.TestCase):
         for action in ("position-committed", "result-set", "session-reset"):
             self.assertIn(action, source)
         self.assertIn("const exhaustive: never = action", source)
-        self.assertIn("generationRef.current += 1", source)
+        hook = (ROOT / "apps/web/src/hooks/useGameSession.ts").read_text(encoding="utf-8")
+        self.assertIn("generationRef.current += 1", hook)
 
 
 if __name__ == "__main__":
