@@ -190,6 +190,24 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         self.assertEqual(self.heading(), "Play online.")
         self.assertTrue(self.page.locator(".multiplayer-panel").is_visible())
 
+    def test_extracted_board_retains_square_selection_and_move_interaction(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self.assertEqual(self.page.locator('[aria-label="Chess board"] button').count(), 64)
+        self.page.get_by_role("button", name="e2 white p").click()
+        self.assertIn("selected", self.page.get_by_role("button", name="e2 white p").get_attribute("class"))
+        self.page.get_by_role("button", name="e4").click()
+        self.page.get_by_role("button", name="e4 white p").wait_for()
+        self.page.get_by_role("button", name="History").click()
+        self.assertTrue(self.page.locator(".history-card").get_by_text("e4").is_visible())
+
+    def test_flipped_board_preserves_64_accessible_squares_and_move_input(self):
+        self.page.goto(f"{BASE_URL}/#local", wait_until="networkidle")
+        self.page.get_by_role("button", name="Flip board").click()
+        self.assertEqual(self.page.locator('[aria-label="Chess board"] button').count(), 64)
+        self.page.get_by_role("button", name="e2 white p").click()
+        self.page.get_by_role("button", name="e4").click()
+        self.page.get_by_role("button", name="e4 white p").wait_for()
+
     def test_all_six_pages_render_directly_from_deep_link(self):
         expected = {
             "ai": "Play vs Stockfish.",
