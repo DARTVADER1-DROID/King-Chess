@@ -56,10 +56,46 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          CONTENT=$(base64 -w0 pnpm-lock.yaml)
-          EXISTING_SHA=$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/pnpm-lock.yaml?ref=${TARGET_BRANCH}" | jq -r '.sha // empty' || true)
-          PAYLOAD=$(jq -n --arg message "chore(deps): commit pnpm lockfile" --arg content "${CONTENT}" --arg branch "${TARGET_BRANCH}" --arg sha "${EXISTING_SHA}" '{message: $message, content: $content, branch: $branch} + (if $sha == "" then {} else {sha: $sha} end)')
-          curl -fsS -X PUT -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/pnpm-lock.yaml" -d "${PAYLOAD}"
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          branch = os.environ["TARGET_BRANCH"]
+          token = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repository}/contents/pnpm-lock.yaml"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+          }
+          existing_sha = None
+          lookup = urllib.request.Request(f"{api}?ref={urllib.parse.quote(branch)}", headers=headers)
+          try:
+              with urllib.request.urlopen(lookup) as response:
+                  existing_sha = json.load(response).get("sha")
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise
+          with open("pnpm-lock.yaml", "rb") as lockfile:
+              content = base64.b64encode(lockfile.read()).decode("ascii")
+          payload = {
+              "message": "chore(deps): commit pnpm lockfile",
+              "content": content,
+              "branch": branch,
+          }
+          if existing_sha:
+              payload["sha"] = existing_sha
+          request = urllib.request.Request(api, data=json.dumps(payload).encode(), headers=headers, method="PUT")
+          with urllib.request.urlopen(request) as response:
+              result = json.load(response)
+              print(f"Committed pnpm-lock.yaml: {result['commit']['html_url']}")
+          PY
       - name: Upload responsive workspace screenshots
         if: always()
         uses: actions/upload-artifact@v4
