@@ -56,8 +56,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-
-
   engine-benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -72,7 +70,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends stockfish
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Compare AI and analysis search profiles
         run: |
           STOCKFISH_PATH=/usr/games/stockfish BENCH_DEPTH=12 BENCH_REPEATS=3 pnpm --filter @king-chess/server exec tsx scripts/benchmark-multipv.ts | tee engine-benchmark.md
