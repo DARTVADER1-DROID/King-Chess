@@ -150,7 +150,8 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertIn('depth: 22, multiPv: 1', coordinator)
         self.assertIn('setRetryCount(count => count + 1)', coordinator)
         self.assertIn('controller.abort()', coordinator)
-        self.assertIn('next.move({', coordinator)
+        self.assertIn("result.bestMove.slice(0, 2) as Square", coordinator)
+        self.assertNotIn("new Chess(", coordinator)
         self.assertIn('onMove(next.fen(), next.pgn())', coordinator)
         self.assertNotIn('useMultiplayerGame', coordinator)
 
