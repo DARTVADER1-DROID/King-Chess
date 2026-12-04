@@ -90,5 +90,52 @@ class WorkspaceContractTests(unittest.TestCase):
         self.assertRegex(CSS, r'\.history-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)')
 
 
+    def test_game_session_is_the_single_local_position_owner(self):
+        self.assertIn('const session = useGameSession()', APP)
+        self.assertIn('const fen = multiplayer.room?.fen ?? session.fen', APP)
+        self.assertIn('const localPgn = session.pgn', APP)
+        self.assertIn('const localResult = session.result', APP)
+        self.assertNotIn('useState(START_FEN)', APP)
+        self.assertNotIn('setFen(', APP)
+        self.assertNotIn('setLocalPgn(', APP)
+
+    def test_online_snapshots_are_not_copied_into_local_session(self):
+        self.assertIn('Online snapshots remain server-authoritative; never copy them into local session state.', APP)
+        self.assertIn('const fen = multiplayer.room?.fen ?? session.fen', APP)
+
+    def test_ai_stale_responses_are_guarded_by_session_generation(self):
+        self.assertIn('const requestGeneration = session.generation', APP)
+        self.assertIn('session.isCurrentGeneration(requestGeneration)', APP)
+        self.assertIn('session.resetSession()', APP)
+
+    def test_shared_board_is_presentational_and_semantic(self):
+        source = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Chess board"', source)
+        self.assertIn('onSquareClick: (square: Square) => void', source)
+        self.assertNotIn('new Chess(', source)
+        self.assertNotIn('socket', source)
+        self.assertIn('<ChessBoard position={boardGame.board()}', APP)
+
+    def test_shared_game_workspace_components_are_extracted(self):
+        source = (ROOT / "apps/web/src/components/GameWorkspace.tsx").read_text(encoding="utf-8")
+        for name in ("PlayerStrip", "GameActionBar", "GameStatusCard"):
+            self.assertIn(f"function {name}", source)
+        for name in ("<PlayerStrip", "<GameActionBar", "<GameStatusCard"):
+            self.assertIn(name, APP)
+
+    def test_ai_and_local_undo_semantics_are_preserved(self):
+        self.assertIn('const humanColor = aiColor === "w" ? "b" : "w"', APP)
+        self.assertIn('undoLastTurn(localPgn, fen, mode, aiColor)', APP)
+        undo = (ROOT / "apps/web/src/lib/undoGame.ts").read_text(encoding="utf-8")
+        self.assertIn('previous.turn() === aiColor', undo)
+
+    def test_session_reducer_has_explicit_exhaustive_transitions(self):
+        source = (ROOT / "apps/web/src/hooks/useGameSession.ts").read_text(encoding="utf-8")
+        for action in ("position-committed", "result-set", "session-reset"):
+            self.assertIn(action, source)
+        self.assertIn("const exhaustive: never = action", source)
+        self.assertIn("generationRef.current += 1", source)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

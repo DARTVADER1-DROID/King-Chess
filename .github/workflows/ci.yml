@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main", "refactor/**", "optimize/**"]
   pull_request:
-    branches: ["main", "feat/phase0-frontend-foundation"]
+    branches: ["main", "feat/phase0-frontend-foundation", "feat/phase1-app-shell-navigation"]
 
 jobs:
   verify:
