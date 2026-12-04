@@ -113,7 +113,7 @@ Request:
 
 - `fen` is required and must describe a valid, non-terminal chess position.
 - `depth` is optional; defaults to 15 and must be an integer from 1 through 22. Manual analysis uses this depth.
-- `moveTimeMs` is optional; when supplied, Stockfish uses UCI `go movetime` instead of a fixed depth. It must be an integer from 100 through 5000 ms. AI opponent moves use difficulty-specific budgets from 200 through 2500 ms; manual analysis does not send this field.
+- `moveTimeMs` is optional; when supplied, Stockfish uses UCI `go movetime` instead of a fixed depth. It must be an integer from 100 through 5000 ms. AI opponent moves use difficulty-specific budgets from 150 through 2500 ms; manual analysis does not send this field.
 - `elo` optionally applies Stockfish UCI strength limiting (1320–3190); it does not replace the search-time budget.
 - `skillLevel` optionally selects Stockfish Skill Level 0–20 for beginner presets. It cannot be supplied together with `elo`.
 - `multiPv` optionally selects one through five candidate lines; manual analysis defaults to three and AI moves request one.
