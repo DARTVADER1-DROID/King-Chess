@@ -23,6 +23,10 @@
   --color-border-subtle: #eceee8;
   --color-border-strong: #cbd5cc;
   --color-focus: #82a88b;
+  --color-focus-rgb: 130 168 139;
+  --color-shadow-rgb: 37 43 38;
+  --color-accent-rgb: 72 108 82;
+  --color-border-strong-rgb: 203 213 204;
 
   --color-accent: #486c52;
   --color-accent-strong: #263b2d;
