@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AnalysisResponse } from "@king-chess/shared";
 import type { Square } from "chess.js";
 import { apiUrl } from "../lib/api.js";
+import { getAiMoveTimeMs } from "../lib/aiRatings.js";
 
 type AiMoveCoordinatorOptions = {
   enabled: boolean;
@@ -36,7 +37,7 @@ export function useAiMoveCoordinator({
     fetch(apiUrl("/api/analysis"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(elo === null ? {} : { elo }) }),
+      body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) }),
       signal: controller.signal
     })
       .then(async response => {
