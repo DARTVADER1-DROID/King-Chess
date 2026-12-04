@@ -30,7 +30,8 @@ The browser owns presentation and local/AI game interaction. For online games, t
 | `apps/web/src/components/VariationPreview.tsx` | Controls non-destructive stepping through an analysis line; never commits moves to a game session. |
 | `apps/web/src/components/MoveHistory.tsx` | Semantic, read-only rendering of the current game move list. |
 | `apps/web/src/components/GameWorkspace.tsx` | Shared player strips, game action bar and status presentation. |
-| `apps/web/src/components/OnlineWorkspace.tsx` | Multiplayer lobby and room presentation; commands are injected as callbacks, with Socket.IO owned by the multiplayer hook. |\n| `apps/web/src/components/PlayerSettings.tsx` | Controlled player-preference presentation; App owns preference state and local-storage persistence. |
+| `apps/web/src/components/OnlineWorkspace.tsx` | Multiplayer lobby and room presentation; commands are injected as callbacks, with Socket.IO owned by the multiplayer hook. |
+| `apps/web/src/components/PlayerSettings.tsx` | Controlled player-preference presentation; App owns preference state and local-storage persistence. |
 | `apps/web/src/hooks/useMultiplayerGame.ts` | Socket.IO client lifecycle, event listeners and multiplayer commands. |
 | `apps/web/src/lib/api.ts` | Resolves the configured API base URL. |
 | `apps/server/src/domain/chess/ChessGame.ts` | Canonical chess position, legal moves, FEN/PGN and game status. |
