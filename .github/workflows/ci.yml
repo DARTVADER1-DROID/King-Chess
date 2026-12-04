@@ -14,9 +14,6 @@ concurrency:
 
 jobs:
   verify:
-    # Temporary, branch-scoped permission to commit the generated lockfile during release bootstrap.
-    permissions:
-      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Use the matching Playwright image: Chromium and its Linux libraries are preinstalled.
@@ -31,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level high
       - name: Typecheck
@@ -50,52 +47,6 @@ jobs:
         run: python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()"
       - name: Run Python unit and browser functional tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Commit generated lockfile to the release PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/phase6-production-hardening'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          python - <<'PY'
-          import base64
-          import json
-          import os
-          import urllib.error
-          import urllib.parse
-          import urllib.request
-
-          repository = os.environ["GITHUB_REPOSITORY"]
-          branch = os.environ["TARGET_BRANCH"]
-          token = os.environ["GH_TOKEN"]
-          api = f"https://api.github.com/repos/{repository}/contents/pnpm-lock.yaml"
-          headers = {
-              "Authorization": f"Bearer {token}",
-              "Accept": "application/vnd.github+json",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "Content-Type": "application/json",
-          }
-          existing_sha = None
-          lookup = urllib.request.Request(f"{api}?ref={urllib.parse.quote(branch)}", headers=headers)
-          try:
-              with urllib.request.urlopen(lookup) as response:
-                  existing_sha = json.load(response).get("sha")
-          except urllib.error.HTTPError as error:
-              if error.code != 404:
-                  raise
-          with open("pnpm-lock.yaml", "rb") as lockfile:
-              content = base64.b64encode(lockfile.read()).decode("ascii")
-          payload = {
-              "message": "chore(deps): commit pnpm lockfile",
-              "content": content,
-              "branch": branch,
-          }
-          if existing_sha:
-              payload["sha"] = existing_sha
-          request = urllib.request.Request(api, data=json.dumps(payload).encode(), headers=headers, method="PUT")
-          with urllib.request.urlopen(request) as response:
-              result = json.load(response)
-              print(f"Committed pnpm-lock.yaml: {result['commit']['html_url']}")
-          PY
       - name: Upload responsive workspace screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -104,14 +55,7 @@ jobs:
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14
-      - name: Preserve generated dependency lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pnpm-lockfile-bootstrap-${{ github.run_number }}
-          path: pnpm-lock.yaml
-          if-no-files-found: warn
-          retention-days: 3
+
 
 
   engine-benchmark:
