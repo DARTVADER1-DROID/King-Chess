@@ -52,7 +52,8 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_analysis_history_and_board_remain_present(self):
         self.assertIn('{page === "analysis" && <section className="side-card analysis-card">', APP)
         self.assertIn('{page === "history" && <section className="side-card moves-card history-card">', APP)
-        self.assertIn('role="group" aria-label="Chess board"', APP)
+        board = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('role="group" aria-label="Chess board"', board)
 
     def test_mobile_navigation_remains_scrollable(self):
         self.assertRegex(CSS, r'\.app-nav\s*\{[^}]*overflow-x:\s*auto')
@@ -65,8 +66,9 @@ class WorkspaceContractTests(unittest.TestCase):
 
 
     def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
-        self.assertIn('if (page !== "ai" || mode !== "ai"', APP)
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
+        coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
+        self.assertIn('enabled: page === "ai" && mode === "ai"', APP)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
         self.assertIn("AI_RATING_OPTIONS", APP)
 
     def test_analysis_and_evaluation_components_remain_separate(self):
@@ -83,8 +85,9 @@ class WorkspaceContractTests(unittest.TestCase):
 
     def test_navigation_and_board_accessibility_contracts_remain_present(self):
         self.assertIn('aria-label="Main navigation"', NAVIGATION)
-        self.assertIn('aria-label={`${square}', APP)
-        self.assertIn('role="group" aria-label="Chess board"', APP)
+        board = (ROOT / "apps/web/src/components/ChessBoard.tsx").read_text(encoding="utf-8")
+        self.assertIn('aria-label={`${square}', board)
+        self.assertIn('role="group" aria-label="Chess board"', board)
 
     def test_history_workspace_remains_single_column(self):
         self.assertRegex(CSS, r'\.history-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)')
