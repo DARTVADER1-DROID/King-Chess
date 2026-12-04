@@ -120,7 +120,7 @@ class WorkspaceContractTests(unittest.TestCase):
 
     def test_ai_difficulty_maps_to_bounded_time_budgets(self):
         for rating, budget in ((1320, 200), (1500, 350), (1700, 500), (1900, 800), (2100, 1200), (2300, 1800), (2500, 2500), (2800, 2500), (3100, 2500)):
-            self.assertRegex(AI_RATINGS, rf"{rating}: {budget},")
+            self.assertRegex(AI_RATINGS, rf"\b{rating}\s*:\s*{budget}\b")
         self.assertIn("rating === null ? 2500", AI_RATINGS)
 
     def test_analysis_and_evaluation_components_remain_separate(self):
