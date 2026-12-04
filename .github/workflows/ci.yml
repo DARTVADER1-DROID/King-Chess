@@ -4,22 +4,33 @@ on:
   push:
     branches: ["main", "refactor/**", "optimize/**", "feat/**"]
   pull_request:
-    branches: ["main", "feat/phase0-frontend-foundation", "feat/phase1-app-shell-navigation"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-chess-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # Use the matching Playwright image: Chromium and its Linux libraries are preinstalled.
     container:
       image: mcr.microsoft.com/playwright:v1.55.0-noble
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
       - name: Typecheck
         run: pnpm typecheck
       - name: Build
@@ -40,14 +51,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase2-shared-board-visual-baseline-${{ github.run_number }}
+          name: phase7-responsive-visual-baseline-${{ github.run_number }}
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14
 
-
   engine-benchmark:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -59,7 +70,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends stockfish
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Compare AI and analysis search profiles
         run: |
           STOCKFISH_PATH=/usr/games/stockfish BENCH_DEPTH=12 BENCH_REPEATS=3 pnpm --filter @king-chess/server exec tsx scripts/benchmark-multipv.ts | tee engine-benchmark.md
