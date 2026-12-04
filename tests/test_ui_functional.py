@@ -480,14 +480,14 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         self.page.locator(".settings-field input").fill("Knight Player")
         selects = self.page.locator(".settings-field select")
         selects.nth(0).select_option("w")
-        selects.nth(1).select_option("1800")
+        selects.nth(1).select_option("1900")
         analysis.click()
         evaluation.click()
         self.page.reload(wait_until="networkidle")
 
         self.assertEqual(self.page.locator(".settings-field input").input_value(), "Knight Player")
         self.assertEqual(self.page.locator(".settings-field select").nth(0).input_value(), "w")
-        self.assertEqual(self.page.locator(".settings-field select").nth(1).input_value(), "1800")
+        self.assertEqual(self.page.locator(".settings-field select").nth(1).input_value(), "1900")
         self.assertEqual(self.page.get_by_role("switch", name="Position analysis").get_attribute("aria-checked"), "false")
         self.assertEqual(self.page.get_by_role("switch", name="Evaluation bar").get_attribute("aria-checked"), "false")
 
