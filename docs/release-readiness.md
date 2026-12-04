@@ -20,8 +20,8 @@ This checklist assesses the current King Chess implementation and its release co
 
 | Area | Current state | Required before public production use |
 |---|---|---|
-| Dependency reproducibility | Lockfile bootstrap pending; CI currently installs without frozen lockfile | Commit reviewed `pnpm-lock.yaml`, then require frozen installs in every workflow |
-| CI pull-request coverage | Prior workflow filtered PR target branches and missed stacked phase targets | Run workflow for every PR target; verify run is attached to the PR |
+| Dependency reproducibility | No committed pnpm lockfile exists; CI resolves dependency ranges at install time | Generate and review `pnpm-lock.yaml`, commit it, then require frozen installs in CI and Render |
+| CI pull-request coverage | Prior workflow filtered PR target branches and missed stacked phase targets | Workflow now runs on every PR target; verify the run is attached to the PR on the final candidate SHA |
 | Analysis abuse controls | Bounded process-local queue, no per-IP rate limit/auth/cache | Choose and implement ingress/per-IP limits and operational thresholds |
 | Multiplayer abuse controls | Payload/ownership validation; no event rate limit or idle-room TTL | Define rate limits and room cleanup policy before public scale |
 | Readiness | Health endpoint is liveness/configuration only | Add a separate readiness probe only if deployment orchestration requires it; do not make liveness depend on Stockfish |
