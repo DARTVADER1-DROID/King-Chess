@@ -486,25 +486,18 @@ This is a target map, not a requirement to create every file. Keep current paths
 
 ### 7.1 State ownership
 
-| State category | Owner |
+| State category | Canonical owner |
 |---|---|
-| Current route | Small app navigation hook/module |
-| Current route/workspace | App navigation hook; independent of the currently active game session |
-| Active game mode | One explicit session owner; route changes to Analysis/History/Settings must not silently change the underlying game mode |
-| AI/local canonical position and PGN | One game-session reducer/hook; no second writable FEN/PGN copy in page components |
-| Online canonical position and PGN | Multiplayer hook's authoritative `GameRoomSnapshot`; never mirror it into writable local game state |
-| AI request lifecycle | AI orchestration hook; it requests a move and dispatches a validated intent, but does not own canonical position |
-| Manual analysis request lifecycle | Analysis hook; owns transport/loading/error/result identity only, not the game position |
-| Candidate preview | Analysis/presentation state; derived preview only, never canonical game state |
-| Board selection and legal-target presentation | Board-interaction hook; ephemeral selection only, not game history or canonical position |
-| AI request lifecycle | AI feature hook |
-| Manual analysis request lifecycle | Analysis feature hook |
-| Candidate preview selection/ply | Analysis feature state |
-| Online connection, room snapshot and socket commands | Multiplayer hook |
-| User preferences | Settings state/persistence helper |
-| Pure board presentation | Derived props; do not duplicate mutable position state |
-
-Do not add Redux, Zustand, MobX or another global store for this scope. React state and feature hooks are sufficient unless implementation evidence proves otherwise.
+| Current route/workspace | App navigation hook; independent of the active game session |
+| Active game mode | Explicit active-session owner; route changes to Analysis/History/Settings do not silently change it |
+| AI/local position, PGN, result and move history | One game-session reducer/hook; no second writable FEN/PGN copy in page components |
+| Online position, PGN, phase, result and move history | Multiplayer hook's latest authoritative `GameRoomSnapshot`; never mirrored into writable local game state |
+| AI request lifecycle | AI coordinator; requests a move and dispatches a validated intent, but does not own canonical position |
+| Manual analysis lifecycle | Analysis coordinator; owns transport/loading/error/result identity only, not game position |
+| Candidate preview | Analysis/presentation state; derived from a base position and line, never canonical game state |
+| Board selection/legal targets | Board-interaction hook; ephemeral interaction state, not game history or canonical position |
+| User preferences | Settings state plus preference adapter |
+| Pure board presentation | Derived readonly props; no duplicated mutable position |
 
 ### 7.2 Extraction sequence
 
@@ -539,7 +532,7 @@ The folder tree above is illustrative. SOLID is not satisfied by creating many s
 
 A unit should have one cohesive reason to change. Apply this at the level of state ownership and behavior, not by splitting every JSX fragment into a component.
 
-- \`App.tsx\` becomes a composition root: resolve the current workspace, provide the app shell and render the appropriate page. It must not own chess transitions, network transport, analysis request orchestration, preference persistence or board interaction.
+- `App.tsx` becomes a composition root: resolve the current workspace, provide the app shell and render the appropriate page. It must not own chess transitions, network transport, analysis request orchestration, preference persistence or board interaction.
 - The **game session** owns canonical local/AI game state and legal state transitions. It is the only writer of local/AI FEN, PGN, result and move history.
 - The **AI opponent coordinator** owns when to request an engine move, cancellation, retry and stale-request identity. It dispatches a move intent/result to the game session; it must not maintain a second position or independently write FEN/PGN.
 - The **analysis coordinator** owns manual analysis transport, cancellation, request identity, result and error state. It must not mutate the canonical game session. Candidate preview is derived from the selected analysis line and base position.
@@ -548,7 +541,7 @@ A unit should have one cohesive reason to change. Apply this at the level of sta
 - The **board-interaction hook** owns ephemeral square selection, legal-target presentation and interaction state. It does not own game rules or commit moves.
 - Presentational components render typed props and emit intents. They do not fetch, persist, construct sockets, mutate the game or derive hidden business rules.
 
-**Important source-specific correction:** the current app has both a workspace \`page\` and a game \`mode\`, and it currently copies room FEN/PGN into local state while also deriving the displayed game from the room snapshot. Do not mechanically collapse page and mode: Analysis/History/Settings can be open while a game session remains active. Instead, explicitly model (1) current workspace and (2) active game session as separate concepts, then eliminate duplicated writable position state. For AI/local, one session state is canonical. For Online, \`GameRoomSnapshot\` is canonical and the UI derives board/history from it without copying its FEN/PGN into another writable store.
+**Important source-specific correction:** the current app has both a workspace `page` and a game `mode`, and it currently copies room FEN/PGN into local state while also deriving the displayed game from the room snapshot. Do not mechanically collapse page and mode: Analysis/History/Settings can be open while a game session remains active. Instead, explicitly model (1) current workspace and (2) active game session as separate concepts, then eliminate duplicated writable position state. For AI/local, one session state is canonical. For Online, `GameRoomSnapshot` is canonical and the UI derives board/history from it without copying its FEN/PGN into another writable store.
 
 ### O — Open/Closed Principle
 
@@ -563,7 +556,7 @@ Keep stable behavior closed to unrelated modification while allowing new present
 
 The design currently does not need class inheritance or a polymorphic widget hierarchy. Do not add either without a concrete use case.
 
-- Shared UI controls must preserve the native semantics of the element they wrap. A Button remains a real \`button\`, forwards relevant native attributes, respects \`disabled\`, and does not silently change keyboard or form-submit behavior.
+- Shared UI controls must preserve the native semantics of the element they wrap. A Button remains a real `button`, forwards relevant native attributes, respects `disabled`, and does not silently change keyboard or form-submit behavior.
 - Do not create one generic control that sometimes renders a button, link, switch or menu item while pretending those controls are interchangeable. Use distinct semantic components.
 - AI, Local and Online must be substitutable only at the level of genuinely common capabilities (board rendering, status display, player display); do not force unsupported actions such as online undo into a shared interface.
 - A presentational component must not assume callbacks always succeed synchronously. Pending/error state belongs to the owning feature and is reflected through props.
@@ -572,28 +565,28 @@ The design currently does not need class inheritance or a polymorphic widget hie
 
 Keep contracts as small as the consumer's responsibility requires.
 
-- \`ChessBoard\` must not become a kitchen-sink interface. Group its inputs into stable, readonly concepts such as position/orientation, interaction state and annotations/overlays; split square rendering and overlay rendering where doing so reduces coupling.
-- \`BoardSquare\` receives only the piece, coordinate/accessible label, square state and activation callback it needs—not API, analysis response, room snapshot or settings objects.
-- \`GameActionBar\` receives a mode-specific capability/action model. It must not accept every possible callback as optional and then infer which mode it is in.
-- \`PlayerStrip\` receives a compact player-view model; do not make it understand AI rating persistence, online socket identity and local-player turn rules.
-- \`AnalysisPanel\` receives analysis view state and callbacks, not the entire game session or transport client.
-- Keep shared types focused. Do not pass a giant \`AppState\` object through the component tree.
+- `ChessBoard` must not become a kitchen-sink interface. Group its inputs into stable, readonly concepts such as position/orientation, interaction state and annotations/overlays; split square rendering and overlay rendering where doing so reduces coupling.
+- `BoardSquare` receives only the piece, coordinate/accessible label, square state and activation callback it needs—not API, analysis response, room snapshot or settings objects.
+- `GameActionBar` receives a mode-specific capability/action model. It must not accept every possible callback as optional and then infer which mode it is in.
+- `PlayerStrip` receives a compact player-view model; do not make it understand AI rating persistence, online socket identity and local-player turn rules.
+- `AnalysisPanel` receives analysis view state and callbacks, not the entire game session or transport client.
+- Keep shared types focused. Do not pass a giant `AppState` object through the component tree.
 
 ### D — Dependency Inversion Principle
 
 High-level user workflows should depend on stable feature contracts, not low-level browser or transport details.
 
-- Page and presentation components depend on typed props/callbacks, not \`fetch\`, \`localStorage\`, \`socket.io-client\` or \`window.location\`.
+- Page and presentation components depend on typed props/callbacks, not `fetch`, `localStorage`, `socket.io-client` or `window.location`.
 - Keep browser hash navigation behind the navigation module; keep HTTP URL/error/cancellation details behind the API client; keep Socket.IO event wiring behind the multiplayer adapter; keep storage reads/writes behind a preference adapter.
 - Feature coordinators may depend on small typed functions/ports (for example, request analysis, submit/receive room commands, read/write preferences). Use direct functions where sufficient; do not introduce an IoC container or abstraction layer with no second implementation or testing benefit.
-- Depend on \`@king-chess/shared\` contracts at transport boundaries. Do not duplicate request/event payload types in feature components.
+- Depend on `@king-chess/shared` contracts at transport boundaries. Do not duplicate request/event payload types in feature components.
 - Pure domain/presentation helpers must not import React, browser globals, network clients or socket libraries.
 
 ### Canonical state model and allowed dependency direction
 
 The implementation should preserve this one-way dependency shape:
 
-\`\`\`text
+```text
 App composition / route
         |
         v
@@ -610,7 +603,7 @@ Presentational components (board, player, status, panels, controls)
         |
         v
 Pure view/domain helpers
-\`\`\`
+```
 
 The diagram is a conceptual boundary map, not a requirement that every call literally flows through every layer. Avoid circular imports. Pure helpers should sit at the bottom; transport adapters should not import page components.
 
