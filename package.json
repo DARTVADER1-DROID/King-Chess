@@ -15,5 +15,10 @@
   "devDependencies": {
     "concurrently": "^9.1.0",
     "typescript": "^5.8.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "ws": "8.23.1"
+    }
   }
 }
