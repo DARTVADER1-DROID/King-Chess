@@ -113,7 +113,8 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
         coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
         self.assertIn('enabled: page === "ai" && mode === "ai"', APP)
-        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) })', coordinator)
+        self.assertIn('getAiMoveTimeMs', coordinator)
         self.assertIn("AI_RATING_OPTIONS", APP)
 
     def test_analysis_and_evaluation_components_remain_separate(self):
@@ -192,7 +193,7 @@ class WorkspaceContractTests(unittest.TestCase):
     def test_ai_request_lifecycle_is_isolated_from_app_composition(self):
         coordinator = (ROOT / "apps/web/src/hooks/useAiMoveCoordinator.ts").read_text(encoding="utf-8")
         self.assertIn('fetch(apiUrl("/api/analysis")', coordinator)
-        self.assertIn('depth: 22, multiPv: 1', coordinator)
+        self.assertIn('depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1', coordinator)
         self.assertIn('setRetryCount(count => count + 1)', coordinator)
         self.assertIn('controller.abort()', coordinator)
         self.assertIn("result.bestMove.slice(0, 2) as Square", coordinator)
