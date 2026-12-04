@@ -1,82 +1,69 @@
 # Operations and project handover
 
-This is the handover note for pausing active King Chess development. It records what is implemented, what is deliberately disabled, and what should be checked before work resumes.
+## Current repository state
 
-## Current project state
-
-- Repository: `DARTVADER1-DROID/King-Chess` (private).
-- Working branch: `refactor/analysis-engine-modularity`.
+- Repository: `DARTVADER1-DROID/King-Chess`.
 - Default branch: `main`.
-- Draft pull request: [#1 — Add Stockfish analysis and modularize chess backend](https://github.com/DARTVADER1-DROID/King-Chess/pull/1).
-- The draft PR is intentionally not merged.
-- Render automatic deploys are disabled in `render.yaml`.
-- Documentation work should not alter application behavior or trigger a deployment.
-
-Always inspect the latest branch and PR head before resuming. The PR head may move while this note remains unchanged.
+- Frontend revamp is being developed as a sequence of stacked pull requests. Always inspect the live PR heads and merge state before continuing; this document is not authoritative for current branch SHAs.
+- Render auto-deploy is explicitly disabled in `render.yaml`. Do not enable it or deploy without explicit approval.
+- Player accounts are intentionally disabled. The application entry point returns HTTP 503 for `/api/accounts` routes and does not connect to PostgreSQL.
 
 ## Implemented product surface
 
-- React/Vite client-side rendered chess workspace.
-- AI, local same-device and online invite-code game modes.
-- AI colour selection, including Stockfish opening when the human chooses Black.
-- Stockfish analysis with depth selection, three candidate lines, evaluations and variation preview.
-- Analysis enable/disable controls in all game modes.
-- Optional evaluation bar (latest manual analysis only).
-- Move history, board flip, undo where supported, draw actions and resignation.
-- Server-authoritative online moves and room snapshots.
-- Online draw offer, accept and decline.
+- React/Vite client-side rendered chess application.
+- AI play with White/Black selection and Stockfish UCI Elo target presets.
+- Local same-device play.
+- Invite-code online multiplayer with server-authoritative moves and room snapshots.
+- Optional manual Stockfish analysis, candidate lines, non-destructive variation preview and evaluation bar.
+- Move history, board orientation, undo in supported modes, draw actions and resignation.
+- Browser-local player preferences; no account or cloud profile.
 
-Refer to the root README and architecture guide for behavior and API details.
+See `README.md` for user-facing behavior and `docs/architecture-and-review.md` for code-level ownership and contracts.
 
-## Intentionally paused
+## Operational boundaries and known risks
 
-### Player accounts
+### Analysis engine
 
-Account domain/service/repository code and the initial SQL migration are retained for later work, but account routes are disabled. Requests to `/api/accounts` return HTTP 503. The running server does not connect to PostgreSQL and does not require `DATABASE_URL`.
+- One Stockfish process and one active engine search.
+- `AnalysisService` serializes analysis requests and bounds pending/active work at four requests; excess requests are rejected.
+- Search waits up to 30 seconds for `bestmove`, then attempts bounded stop/recovery.
+- Request cancellation is propagated to the engine.
+- There is no per-IP rate limiting, authentication, distributed queue or result cache. Public exposure therefore requires an explicit traffic/abuse mitigation decision before production scale-up.
+- `GET /api/health` reports API liveness/configuration, not Stockfish readiness.
 
-Do not create a database, enable account routes or reuse another project’s database without a separate explicit decision. Before enabling accounts, complete database provisioning, migration execution, email verification, password reset, login throttling, CSRF/origin protection and end-to-end persistence tests.
+### Multiplayer
 
-### Not implemented yet
+- Room state is held in process memory. A process restart clears rooms; player disconnect ends a room.
+- Server validates room membership, seat/turn ownership, payload shape and chess legality.
+- No reconnect/resume, persistence, multi-instance coordination, per-socket rate limiting or idle-room TTL is implemented.
+- Keep the API at one instance while rooms are process-local.
 
-- Calibrated AI opponent Elo levels. Current AI presets are depth presets only.
-- Live/automatic evaluation-bar refresh.
-- Client-side Stockfish WASM.
-- Analysis queue, cancellation, rate limiting and caching.
-- Multiplayer reconnect/resume, matchmaking, persistent games and multi-instance room coordination.
-- Player accounts, ratings and profiles.
-- Clocks, promotion selection UI and full online game lifecycle polish.
+### Accounts and data
 
-## Known technical risks
+- Accounts are paused. Account route registration, database connection and migration execution are not active.
+- Do not provision PostgreSQL, add `DATABASE_URL`, expose account endpoints or reuse another project's database without a separate approved milestone.
 
-1. One shared Stockfish process accepts one active search at a time.
-2. Depth-22 searches can exceed the current 30-second wait on constrained compute.
-3. Search cancellation is not propagated from HTTP clients to UCI.
-4. Public analysis has no rate limiter or bounded queue.
-5. Socket.IO connects even for local/AI-only use.
-6. Health endpoint does not prove Stockfish readiness.
-7. Multiplayer rooms are memory-only and end on disconnect/restart.
-8. Main React workspace component is large and should be modularized carefully.
-9. The evaluation bar is based on the last requested analysis and can become stale after moves.
+### Hosting
 
-See [architecture-and-review.md](./architecture-and-review.md) for details and suggested remedies.
+- The Render Blueprint defines one Docker API service and one static web service.
+- Automatic deployment is off.
+- Verify actual Render service names, branch settings, origins and environment variables in the dashboard before any approved release. Repository hostnames are configuration references, not proof of live service status.
 
-## Suggested restart sequence
+## Required checks before any release
 
-1. Read this file, [README.md](../README.md), [DEPLOYMENT.md](../DEPLOYMENT.md) and [architecture-and-review.md](./architecture-and-review.md).
-2. Inspect the latest branch head, open PR #1, and CI status. Do not assume the branch SHA recorded in a previous session is still current.
-3. Check the live Render services and deployment history without changing them.
-4. Run `pnpm install`, `pnpm typecheck`, `pnpm build` and `pnpm test` on the latest branch.
-5. Reproduce any reported issue locally before changing code.
-6. Prioritize Stockfish lifecycle/cancellation/concurrency and two-browser integration tests before adding more user-facing features.
-7. Deploy only after explicit approval and a reviewed smoke-test plan.
+1. Confirm the intended PR sequence is reviewed and merged in order; do not retarget stacked PRs prematurely.
+2. Confirm CI is triggered by the pull request itself, not only by a push to its source branch.
+3. Confirm dependency installation is reproducible from a committed lockfile using frozen-lockfile mode.
+4. Run typecheck, production build, Node tests, Python browser/contract tests and the Stockfish benchmark.
+5. Inspect responsive screenshots and keyboard/screen-reader semantics.
+6. Review dependency advisories and update policy; document accepted exceptions rather than suppressing failures.
+7. Verify production environment variables and allowed origins against the Render dashboard.
+8. Deploy only after explicit approval, then run the smoke-test checklist in `DEPLOYMENT.md`.
+9. Record the deployed commit SHA and actual smoke-test results. A successful build or health endpoint alone is not a release sign-off.
 
-## Documentation maintenance
+## Documentation ownership
 
-When implementation changes, update the matching docs in the same pull request:
-
-- User-visible features and commands → root `README.md`.
-- Render services, environment variables and smoke tests → `DEPLOYMENT.md`.
-- Module boundaries, event contracts and engineering constraints → `docs/architecture-and-review.md`.
-- Pause state, deliberate deferrals and restart checklist → this file.
-
-Keep documentation factual. Distinguish verified behavior from proposed work, and do not describe a feature as deployed merely because it exists on a development branch.
+- User-facing functionality and local commands: `README.md`.
+- Render resources, environment variables and smoke tests: `DEPLOYMENT.md`.
+- Module boundaries, contracts and technical limitations: `docs/architecture-and-review.md`.
+- Operational pause state, known risks and release gates: this file.
