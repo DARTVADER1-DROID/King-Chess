@@ -43,7 +43,13 @@ export function buildUciSearchCommand(depth: number, moveTimeMs?: number): strin
   return moveTimeMs === undefined ? `go depth ${depth}` : `go movetime ${moveTimeMs}`;
 }
 
-export function buildUciStrengthCommands(elo?: number): string[] {
+export function buildUciStrengthCommands(elo?: number, skillLevel?: number): string[] {
+  if (skillLevel !== undefined) {
+    return [
+      "setoption name UCI_LimitStrength value false",
+      "setoption name Skill Level value " + skillLevel
+    ];
+  }
   if (elo === undefined) return ["setoption name UCI_LimitStrength value false"];
   return [
     "setoption name UCI_LimitStrength value true",
@@ -143,7 +149,7 @@ export class UciStockfishEngine implements ChessEngine {
     return response;
   }
 
-  async analyze(fen: string, depth: number, multiPv = 3, elo?: number, signal?: AbortSignal, moveTimeMs?: number): Promise<EngineAnalysis> {
+  async analyze(fen: string, depth: number, multiPv = 3, elo?: number, signal?: AbortSignal, moveTimeMs?: number, skillLevel?: number): Promise<EngineAnalysis> {
     if (signal?.aborted) throw createAbortError();
     if (this.busy) throw new Error("The analysis engine is busy. Retry shortly.");
     this.busy = true;
@@ -155,7 +161,7 @@ export class UciStockfishEngine implements ChessEngine {
       this.lineBuffer = [];
       const candidateCount = Math.max(1, Math.min(5, Math.floor(multiPv)));
       this.child.stdin.write("setoption name MultiPV value " + candidateCount + "\n");
-      for (const command of buildUciStrengthCommands(elo)) this.child.stdin.write(command + "\n");
+      for (const command of buildUciStrengthCommands(elo, skillLevel)) this.child.stdin.write(command + "\n");
       await this.commandAndWait("isready", line => line === "readyok");
       if (signal?.aborted) throw createAbortError();
       this.child.stdin.write("position fen " + fen + "\n");
