@@ -60,3 +60,67 @@ test("keeps unrestricted engine strength when Elo is omitted", async () => {
   await service.analyze({ fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" });
   assert.equal(argumentCount, 3);
 });
+
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+test("serializes concurrent analysis requests through the shared engine", async () => {
+  let active = 0;
+  let maximumActive = 0;
+  const engine: ChessEngine = {
+    async analyze(fen, depth) {
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      active -= 1;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: [], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  await Promise.all(Array.from({ length: 3 }, () => service.analyze({ fen: START_FEN, depth: 5 })));
+  assert.equal(maximumActive, 1);
+});
+
+test("bounds the analysis queue instead of accepting unlimited work", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const engine: ChessEngine = {
+    async analyze(fen, depth) {
+      await gate;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: [], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  const accepted = Array.from({ length: 4 }, () => service.analyze({ fen: START_FEN, depth: 5 }));
+  await assert.rejects(
+    () => service.analyze({ fen: START_FEN, depth: 5 }),
+    error => error instanceof Error && error.name === "AnalysisUnavailableError"
+  );
+  release();
+  await Promise.all(accepted);
+});
+
+test("skips an analysis request cancelled while waiting in the queue", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let engineCalls = 0;
+  const engine: ChessEngine = {
+    async analyze(fen, depth) {
+      engineCalls += 1;
+      if (engineCalls === 1) await gate;
+      return { bestMove: "e2e4", score: null, depth, nodes: 1, timeMs: 1, principalVariation: [], lines: [] };
+    },
+    async close() {}
+  };
+  const service = new AnalysisService(engine);
+  const first = service.analyze({ fen: START_FEN, depth: 5 });
+  const controller = new AbortController();
+  const second = service.analyze({ fen: START_FEN, depth: 5 }, controller.signal);
+  controller.abort();
+  release();
+  await first;
+  await assert.rejects(second, error => error instanceof Error && error.name === "AbortError");
+  assert.equal(engineCalls, 1);
+});
