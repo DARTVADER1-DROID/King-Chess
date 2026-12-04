@@ -64,5 +64,31 @@ class WorkspaceContractTests(unittest.TestCase):
             self.assertTrue((ROOT / path).is_file(), path)
 
 
+    def test_ai_controls_and_engine_request_contract_remain_unchanged(self):
+        self.assertIn('if (page !== "ai" || mode !== "ai"', APP)
+        self.assertIn('body: JSON.stringify({ fen, depth: 22, multiPv: 1, ...(aiRating === null ? {} : { elo: aiRating }) })', APP)
+        self.assertIn("AI_RATING_OPTIONS", APP)
+
+    def test_analysis_and_evaluation_components_remain_separate(self):
+        self.assertIn('import EvaluationBar from "./components/EvaluationBar.js"', APP)
+        self.assertIn("{evaluationBarEnabled && (", APP)
+        self.assertIn("onEvaluationBarEnabledChange={setEvaluationBarEnabled}", APP)
+        self.assertTrue((ROOT / "apps/web/src/components/EvaluationBar.tsx").is_file())
+
+    def test_settings_component_and_rating_preferences_remain_modular(self):
+        self.assertIn('import PlayerSettings from "./components/PlayerSettings.js"', APP)
+        self.assertIn('{page === "settings" && <PlayerSettings', APP)
+        self.assertTrue((ROOT / "apps/web/src/components/PlayerSettings.tsx").is_file())
+        self.assertTrue((ROOT / "apps/web/src/lib/aiRatings.ts").is_file())
+
+    def test_navigation_and_board_accessibility_contracts_remain_present(self):
+        self.assertIn('aria-label="Main navigation"', NAVIGATION)
+        self.assertIn('aria-label={`${square}', APP)
+        self.assertIn('role="group" aria-label="Chess board"', APP)
+
+    def test_history_workspace_remains_single_column(self):
+        self.assertRegex(CSS, r'\.history-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)')
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
