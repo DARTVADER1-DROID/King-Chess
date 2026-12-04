@@ -56,15 +56,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pnpm-lock.yaml
-          if git diff --cached --quiet; then
-            echo "Generated lockfile is already committed."
-          else
-            git commit -m "chore(deps): commit pnpm lockfile"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${TARGET_BRANCH}"
-          fi
+          CONTENT=$(base64 -w0 pnpm-lock.yaml)
+          EXISTING_SHA=$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/pnpm-lock.yaml?ref=${TARGET_BRANCH}" | jq -r '.sha // empty' || true)
+          PAYLOAD=$(jq -n --arg message "chore(deps): commit pnpm lockfile" --arg content "${CONTENT}" --arg branch "${TARGET_BRANCH}" --arg sha "${EXISTING_SHA}" '{message: $message, content: $content, branch: $branch} + (if $sha == "" then {} else {sha: $sha} end)')
+          curl -fsS -X PUT -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/pnpm-lock.yaml" -d "${PAYLOAD}"
       - name: Upload responsive workspace screenshots
         if: always()
         uses: actions/upload-artifact@v4
