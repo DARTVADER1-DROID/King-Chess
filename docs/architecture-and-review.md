@@ -88,10 +88,10 @@ For local and AI games, the draw control ends the game immediately as a draw; it
 Important details:
 
 - Allowed depth is 1–22; default is 15.
-- Candidate count is currently fixed to three by `AnalysisService`.
+- Candidate count defaults to three and is configurable from one through five.
 - Scores are from the side-to-move perspective, not always White's perspective.
-- One shared engine process supports one active search. A concurrent request receives an engine-busy error, which the route maps to HTTP 503.
-- The engine waits up to 30 seconds for `bestmove`; after timeout it sends `stop` and waits up to five seconds for recovery.
+- One shared engine process supports one active search. `AnalysisService` serializes requests with a maximum of four pending/active requests; excess work is rejected with HTTP 503.
+- The engine waits up to 30 seconds for `bestmove`; after timeout it sends `stop` and waits up to five seconds for recovery. Request cancellation is propagated to the UCI search.
 - The evaluation bar reflects the last manual analysis response. It is not live analysis and can be stale/empty after the board changes.
 
 ## HTTP and realtime contracts
@@ -173,6 +173,15 @@ Do not assume the server CPU is the sole analysis bottleneck without collecting 
 - Account routes remain disabled at the application entry point. Retained account service/repository/migration code is not activated and must not be described as available.
 - Docker runtime uses a non-root `appuser`, installs only the Stockfish runtime package in the final stage, and sets `NODE_ENV=production`.
 - Render auto-deploy is off. A passing CI workflow is not evidence of a production deployment or a live smoke test.
+
+## Production security and operational boundaries
+
+- Fastify and Socket.IO CORS use the configured `WEB_ORIGIN` allow-list. CORS is not authentication and does not block direct non-browser clients.
+- Analysis input is validated (FEN length and legality, depth 1–22, Elo 1320–3190, MultiPV 1–5). The in-process queue is bounded at four pending/active requests, but there is no per-IP rate limit, authentication or distributed admission control.
+- Socket.IO validates room membership, turn ownership, usernames, room IDs, squares, promotion choices and draw responses. No per-socket event rate limiter or idle-room TTL is implemented; rooms are process-local and removed when a player leaves/disconnects.
+- Account routes remain disabled at the application entry point. Retained account code and SQL migration are not active runtime functionality.
+- The Docker runtime uses a non-root `appuser`, installs Stockfish in the final stage and sets `NODE_ENV=production`.
+- Render automatic deployment is off. Passing CI is not evidence of a live deployment or smoke test.
 
 ## Tests and verification
 
