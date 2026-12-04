@@ -404,6 +404,7 @@ class WorkspaceFunctionalTests(unittest.TestCase):
 
     def test_switching_ai_side_exits_variation_preview_and_unlocks_board(self):
         result = {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
             "bestMove": "e7e5",
             "score": {"kind": "centipawns", "value": 20, "perspective": "side-to-move"},
             "depth": 15,
@@ -426,8 +427,8 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         )
         self.page.goto(f"{BASE_URL}/#analysis", wait_until="networkidle")
         self.page.get_by_role("button", name="Analyse position").click()
-        self.page.locator(".candidate-row").wait_for(state="visible", timeout=5000)
-        self.page.locator(".candidate-row").click()
+        self.page.get_by_role("button", name="e2e4").wait_for(timeout=5000)
+        self.page.get_by_role("button", name="e2e4").click()
         self.assertTrue(self.page.locator(".variation-preview").is_visible())
 
         self.page.get_by_role("button", name="Play vs AI").click()
