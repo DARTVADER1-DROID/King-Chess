@@ -6,7 +6,6 @@ import { apiUrl } from "../lib/api.js";
 type AiMoveCoordinatorOptions = {
   enabled: boolean;
   fen: string;
-  pgn: string;
   elo: number | null;
   generation: number;
   isCurrentGeneration: (generation: number) => boolean;
@@ -15,7 +14,7 @@ type AiMoveCoordinatorOptions = {
 
 /** Owns Stockfish move requests, cancellation, retry and stale-session protection. */
 export function useAiMoveCoordinator({
-  enabled, fen, pgn, elo, generation, isCurrentGeneration, onMove
+  enabled, fen, elo, generation, isCurrentGeneration, onMove
 }: AiMoveCoordinatorOptions) {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +63,7 @@ export function useAiMoveCoordinator({
       active = false;
       controller.abort();
     };
-  }, [enabled, fen, pgn, elo, generation, isCurrentGeneration, onMove, retryCount]);
+  }, [enabled, fen, elo, generation, isCurrentGeneration, onMove, retryCount]);
 
   const retry = useCallback(() => setRetryCount(count => count + 1), []);
   return { thinking, error, retry };

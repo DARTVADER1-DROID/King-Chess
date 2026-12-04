@@ -168,7 +168,7 @@ export default function App() {
   }, [session.applyMove]);
   const aiMove = useAiMoveCoordinator({
     enabled: page === "ai" && mode === "ai" && !room && !localResult && game.turn() === aiColor && !game.isGameOver(),
-    fen, pgn: localPgn, elo: aiRating, generation: session.generation,
+    fen, elo: aiRating, generation: session.generation,
     isCurrentGeneration: session.isCurrentGeneration, onMove: commitAiMove
   });
   const aiThinking = aiMove.thinking;
