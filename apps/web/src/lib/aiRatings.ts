@@ -11,3 +11,14 @@ export const AI_RATING_OPTIONS = [
 ] as const;
 
 export type AiRating = (typeof AI_RATING_OPTIONS)[number]["value"] | null;
+
+export function parseStoredAiRating(saved: string | null): AiRating | 1500 {
+  if (saved === "max") return null;
+  if (saved === null || saved.trim() === "") return 1500;
+  const rating = Number(saved);
+  return AI_RATING_OPTIONS.some(option => option.value === rating) ? rating as AiRating : 1500;
+}
+
+export function readStoredAiRating(): AiRating | 1500 {
+  return parseStoredAiRating(localStorage.getItem("king-chess.ai-rating"));
+}
