@@ -499,7 +499,7 @@ export default function App() {
 
       {page !== "settings" && <section className={page === "history" ? "game-layout history-layout" : "game-layout"}>
         {page !== "history" && <div className="board-column">
-          <PlayerStrip className="board-topline" color="black"
+          <PlayerStrip className="board-player board-topline" color="black"
             name={mode === "ai" && aiColor === "w" ? "Stockfish" : mode === "ai" ? "You" : room?.players.black?.username ?? "Black"}
             description={mode === "ai" ? (aiColor === "w" ? "AI · White pieces" : "You · Black pieces") : room?.players.black ? "Black pieces" : mode === "online" ? "Waiting for player" : "Local player"}
             toMove={game.turn() === "b"} />
@@ -527,7 +527,7 @@ export default function App() {
             </div>
           )}
 
-          <PlayerStrip className="board-bottomline" color="white"
+          <PlayerStrip className="board-player board-bottomline" color="white"
             name={mode === "ai" && aiColor === "b" ? "Stockfish" : mode === "ai" ? "You" : mode === "online" ? room?.players.white.username ?? "White" : "White"}
             description={mode === "ai" ? (aiColor === "b" ? "AI · White pieces" : "You · White pieces") : mode === "online" ? (room ? (playerColor === "w" ? "You · White pieces" : "White pieces") : "White pieces") : "Local player"}
             toMove={game.turn() === "w"} />

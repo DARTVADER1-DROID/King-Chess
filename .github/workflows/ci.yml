@@ -40,7 +40,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase1-workspace-visual-baseline-${{ github.run_number }}
+          name: phase2-shared-board-visual-baseline-${{ github.run_number }}
           path: test-results/visual-baseline/
           if-no-files-found: warn
           retention-days: 14
