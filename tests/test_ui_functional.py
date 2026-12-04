@@ -70,7 +70,7 @@ class WorkspaceFunctionalTests(unittest.TestCase):
         return self.page.locator(".page-heading h1").inner_text()
 
     def test_visual_baseline_across_workspaces_and_reference_viewports(self):
-        """Capture deterministic workspace screenshots and guard responsive geometry."""
+        """Capture workspace screenshots and guard responsive geometry."""
         screenshot_dir = ROOT / "test-results" / "visual-baseline"
         screenshot_dir.mkdir(parents=True, exist_ok=True)
 

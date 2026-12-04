@@ -48,6 +48,9 @@
   --color-coordinate-light: #58695a;
   --color-coordinate-dark: #f4f5ef;
   --color-coordinate-on-highlight: #202823;
+  --color-target-dot: rgb(32 61 45 / 33%);
+  --color-capture-ring: rgb(38 61 44 / 47%);
+  --color-overlay-backdrop: rgb(21 26 23 / 66%);
 
   /* Compatibility aliases; remove as existing consumers are migrated. */
   --ink: var(--color-text-primary);
