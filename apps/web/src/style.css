@@ -313,3 +313,9 @@ h1 em { color: var(--color-accent); font-style: normal; font-weight: 520; }
 @media (forced-colors: active) {
   .nav-link[aria-current="page"] { border: 2px solid SelectedItem; }
 }
+
+/* Phase 2 shared workspace component layout. */
+.board-player { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+.board-player .player-label { min-width:0; }
+.board-player .player-label > div { min-width:0; }
+.board-player .player-label strong, .board-player .player-label small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
