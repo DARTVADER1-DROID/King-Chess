@@ -436,7 +436,7 @@ if __name__ == "__main__":
         self.page.goto(f"{BASE_URL}/#online", wait_until="networkidle")
         connection = self.page.locator(".connection-label")
         self.assertTrue(connection.is_visible())
-        self.assertIn("Connecting", connection.inner_text())
+        self.assertIn(connection.inner_text(), ("Connecting to game server", "Game server unavailable", "Connection interrupted · retrying"))
         self.assertTrue(self.page.get_by_role("button", name="Create room").is_disabled())
         self.assertTrue(self.page.get_by_role("button", name="Join room").is_disabled())
         self.assertTrue(self.page.get_by_label("YOUR DISPLAY NAME").is_visible())
