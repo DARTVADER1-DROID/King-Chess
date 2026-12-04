@@ -489,7 +489,14 @@ This is a target map, not a requirement to create every file. Keep current paths
 | State category | Owner |
 |---|---|
 | Current route | Small app navigation hook/module |
-| Current game position and PGN | Game session hook or current app state during first extraction |
+| Current route/workspace | App navigation hook; independent of the currently active game session |
+| Active game mode | One explicit session owner; route changes to Analysis/History/Settings must not silently change the underlying game mode |
+| AI/local canonical position and PGN | One game-session reducer/hook; no second writable FEN/PGN copy in page components |
+| Online canonical position and PGN | Multiplayer hook's authoritative `GameRoomSnapshot`; never mirror it into writable local game state |
+| AI request lifecycle | AI orchestration hook; it requests a move and dispatches a validated intent, but does not own canonical position |
+| Manual analysis request lifecycle | Analysis hook; owns transport/loading/error/result identity only, not the game position |
+| Candidate preview | Analysis/presentation state; derived preview only, never canonical game state |
+| Board selection and legal-target presentation | Board-interaction hook; ephemeral selection only, not game history or canonical position |
 | AI request lifecycle | AI feature hook |
 | Manual analysis request lifecycle | Analysis feature hook |
 | Candidate preview selection/ply | Analysis feature state |
@@ -960,7 +967,14 @@ The plan was rechecked through the following review passes before being made ava
 ### Pass F — Final implementation-readiness check
 The plan defines product scope, current baseline, route model, visual language, six screen specifications, component contracts, state ownership, HTTP and Socket.IO invariants, accessibility, responsive matrix, performance constraints, test matrix, implementation phases, exit criteria, risks, rollback and review checklist.
 
-**Remaining work is implementation and visual review, not an unresolved architectural decision in this plan.** Any newly discovered source behavior or product requirement during implementation must be recorded as a plan amendment before changing scope.
+### Pass G — SOLID review and source-specific state audit
+- Re-read the complete 972-line plan against the five SOLID principles.
+- Compared the proposed state ownership and hook boundaries with the current 717-line App.tsx and current multiplayer hook.
+- Identified and resolved the ambiguous AI/local position owner, duplicated online FEN/PGN state risk, and distinction between current workspace and active game mode.
+- Added explicit SRP/OCP/LSP/ISP/DIP guardrails, dependency direction, canonical-state invariants and test expectations.
+- Explicitly rejected unnecessary inheritance, generic polymorphic controls, plugin registries, IoC containers and global state frameworks.
+
+The plan is now an implementation-ready architectural contract subject to the evidence gates in its acceptance criteria. Implementation must not assume that naming a hook or splitting a file automatically satisfies SOLID. Any newly discovered source behavior or product requirement must be recorded as a plan amendment before changing scope.
 
 ---
 
@@ -969,3 +983,126 @@ The plan defines product scope, current baseline, route model, visual language, 
 Approve this plan as the implementation contract for the frontend revamp. Implement it in the phases above, beginning with design tokens and the app shell, then the shared board/game workspace. Preserve the current product's strengths and reliability fixes; improve the presentation and boundaries around them rather than replacing the foundations.
 
 This document does not implement the redesign, modify server behavior, alter shared contracts, merge code or deploy services.
+
+
+---
+
+## 7.4 SOLID architecture contract (mandatory implementation guardrails)
+
+The folder tree above is illustrative. SOLID is not satisfied by creating many small files or hooks; it is satisfied when each unit has a coherent reason to change, narrow contracts and dependencies that point toward stable rules. Apply the principles pragmatically—do not introduce inheritance hierarchies, factories, service locators, a global store or a plugin architecture merely to demonstrate a pattern.
+
+### S — Single Responsibility Principle
+
+A unit should have one cohesive reason to change. Apply this at the level of state ownership and behavior, not by splitting every JSX fragment into a component.
+
+- \`App.tsx\` becomes a composition root: resolve the current workspace, provide the app shell and render the appropriate page. It must not own chess transitions, network transport, analysis request orchestration, preference persistence or board interaction.
+- The **game session** owns canonical local/AI game state and legal state transitions. It is the only writer of local/AI FEN, PGN, result and move history.
+- The **AI opponent coordinator** owns when to request an engine move, cancellation, retry and stale-request identity. It dispatches a move intent/result to the game session; it must not maintain a second position or independently write FEN/PGN.
+- The **analysis coordinator** owns manual analysis transport, cancellation, request identity, result and error state. It must not mutate the canonical game session. Candidate preview is derived from the selected analysis line and base position.
+- The **multiplayer adapter/hook** owns the socket lifecycle, event subscriptions, connection state, room snapshot and command emission. The server snapshot is its only canonical online position.
+- The **settings adapter/hook** owns preference validation and persistence. Settings UI renders values and emits changes; it does not access localStorage directly.
+- The **board-interaction hook** owns ephemeral square selection, legal-target presentation and interaction state. It does not own game rules or commit moves.
+- Presentational components render typed props and emit intents. They do not fetch, persist, construct sockets, mutate the game or derive hidden business rules.
+
+**Important source-specific correction:** the current app has both a workspace \`page\` and a game \`mode\`, and it currently copies room FEN/PGN into local state while also deriving the displayed game from the room snapshot. Do not mechanically collapse page and mode: Analysis/History/Settings can be open while a game session remains active. Instead, explicitly model (1) current workspace and (2) active game session as separate concepts, then eliminate duplicated writable position state. For AI/local, one session state is canonical. For Online, \`GameRoomSnapshot\` is canonical and the UI derives board/history from it without copying its FEN/PGN into another writable store.
+
+### O — Open/Closed Principle
+
+Keep stable behavior closed to unrelated modification while allowing new presentation or mode-specific behavior to be added through clear composition seams.
+
+- Use a discriminated union or typed capability model for AI, Local and Online actions. A component should not receive a bag of unrelated optional callbacks and infer its mode from missing values.
+- Share stable board, player, status and move-history presentation. Keep AI-only controls in the AI feature and room-only controls in Online.
+- Keep mode-specific orchestration behind feature boundaries. Adding a new mode should not require editing chess-square rendering, settings persistence and API transport together.
+- Do not build a generic strategy/plugin registry for the current three modes. A small explicit composition/switch at the page boundary is acceptable; OCP does not mean forbidding all modification.
+
+### L — Liskov Substitution Principle
+
+The design currently does not need class inheritance or a polymorphic widget hierarchy. Do not add either without a concrete use case.
+
+- Shared UI controls must preserve the native semantics of the element they wrap. A Button remains a real \`button\`, forwards relevant native attributes, respects \`disabled\`, and does not silently change keyboard or form-submit behavior.
+- Do not create one generic control that sometimes renders a button, link, switch or menu item while pretending those controls are interchangeable. Use distinct semantic components.
+- AI, Local and Online must be substitutable only at the level of genuinely common capabilities (board rendering, status display, player display); do not force unsupported actions such as online undo into a shared interface.
+- A presentational component must not assume callbacks always succeed synchronously. Pending/error state belongs to the owning feature and is reflected through props.
+
+### I — Interface Segregation Principle
+
+Keep contracts as small as the consumer's responsibility requires.
+
+- \`ChessBoard\` must not become a kitchen-sink interface. Group its inputs into stable, readonly concepts such as position/orientation, interaction state and annotations/overlays; split square rendering and overlay rendering where doing so reduces coupling.
+- \`BoardSquare\` receives only the piece, coordinate/accessible label, square state and activation callback it needs—not API, analysis response, room snapshot or settings objects.
+- \`GameActionBar\` receives a mode-specific capability/action model. It must not accept every possible callback as optional and then infer which mode it is in.
+- \`PlayerStrip\` receives a compact player-view model; do not make it understand AI rating persistence, online socket identity and local-player turn rules.
+- \`AnalysisPanel\` receives analysis view state and callbacks, not the entire game session or transport client.
+- Keep shared types focused. Do not pass a giant \`AppState\` object through the component tree.
+
+### D — Dependency Inversion Principle
+
+High-level user workflows should depend on stable feature contracts, not low-level browser or transport details.
+
+- Page and presentation components depend on typed props/callbacks, not \`fetch\`, \`localStorage\`, \`socket.io-client\` or \`window.location\`.
+- Keep browser hash navigation behind the navigation module; keep HTTP URL/error/cancellation details behind the API client; keep Socket.IO event wiring behind the multiplayer adapter; keep storage reads/writes behind a preference adapter.
+- Feature coordinators may depend on small typed functions/ports (for example, request analysis, submit/receive room commands, read/write preferences). Use direct functions where sufficient; do not introduce an IoC container or abstraction layer with no second implementation or testing benefit.
+- Depend on \`@king-chess/shared\` contracts at transport boundaries. Do not duplicate request/event payload types in feature components.
+- Pure domain/presentation helpers must not import React, browser globals, network clients or socket libraries.
+
+### Canonical state model and allowed dependency direction
+
+The implementation should preserve this one-way dependency shape:
+
+\`\`\`text
+App composition / route
+        |
+        v
+Workspace pages (AI / Local / Online / Analysis / History / Settings)
+        |
+        +--> feature coordinators/hooks
+        |        |
+        |        +--> typed API / multiplayer / preference adapters
+        |        |
+        |        +--> canonical game-session transitions (AI/Local only)
+        |
+        v
+Presentational components (board, player, status, panels, controls)
+        |
+        v
+Pure view/domain helpers
+\`\`\`
+
+The diagram is a conceptual boundary map, not a requirement that every call literally flows through every layer. Avoid circular imports. Pure helpers should sit at the bottom; transport adapters should not import page components.
+
+### State invariants
+
+1. Workspace navigation and active game mode are distinct state dimensions.
+2. Exactly one owner can commit AI/local game transitions.
+3. Online position, PGN, phase, result and move history are derived from the latest matching server snapshot.
+4. Analysis results and candidate previews never write canonical game state.
+5. Board selection/legal-target state is ephemeral and reset when its base position changes.
+6. A stale AI or analysis response cannot commit against a newer session generation/FEN.
+7. Settings UI never reads or writes browser storage directly.
+8. No component infers mode or permissions from a missing optional callback; capabilities are explicit and typed.
+
+### SOLID-focused review tests
+
+- Unit-test the local/AI session transition reducer independently of React and transport.
+- Test AI coordinator cancellation and stale-session rejection with a fake analysis client; verify only the session owner commits the move.
+- Test analysis coordinator cancellation and stale-FEN rejection without rendering the board.
+- Test multiplayer adapter event mapping and ensure only server snapshots change online position.
+- Test preference adapter with malformed values and storage throwing/unavailable.
+- Test shared board rendering with fixtures, without mounting API, socket or settings providers.
+- Test each mode's action capabilities so unsupported actions are absent rather than merely hidden by CSS.
+- Add an architecture-boundary check only if imports begin to cross feature boundaries; prefer a small lint/test rule over a new architecture dependency.
+
+---
+
+## 15.1 SOLID review checklist
+
+Before accepting an implementation phase, answer all of the following:
+
+- [ ] **SRP:** Can each state owner and coordinator be described in one sentence? Does any component own both presentation and transport/persistence/game transitions?
+- [ ] **OCP:** Can a mode-specific UI change be made without editing unrelated board, analysis, settings and transport modules? Are explicit mode branches confined to composition/capability boundaries?
+- [ ] **LSP:** Do shared controls preserve native HTML semantics and behavior? Are unsupported capabilities excluded instead of simulated?
+- [ ] **ISP:** Does each component receive only the data/actions it uses? Are optional callback bags and giant app-state props avoided?
+- [ ] **DIP:** Do pages/components depend on feature contracts rather than browser globals and transport implementations? Are abstractions justified by isolation/testing rather than ceremony?
+- [ ] **State integrity:** Is there exactly one canonical writer for each piece of state, with online snapshots and analysis previews kept distinct?
+- [ ] **Testability:** Can domain transitions, coordinators and adapters be tested without mounting the entire application?
+
