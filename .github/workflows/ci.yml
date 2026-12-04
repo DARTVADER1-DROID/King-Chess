@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "refactor/**", "optimize/**"]
+    branches: ["main", "refactor/**", "optimize/**", "feat/**"]
   pull_request:
     branches: ["main", "feat/phase0-frontend-foundation", "feat/phase1-app-shell-navigation"]
 
