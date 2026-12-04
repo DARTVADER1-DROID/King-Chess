@@ -151,10 +151,10 @@ These are implementation observations, not measured production performance resul
 
 | Priority | Area | Current limitation | Suggested next step |
 |---|---|---|---|
-| High | Stockfish concurrency | One process and one search slot; overlapping requests fail instead of queueing. | Add a bounded queue and explicit busy/queue responses; consider a worker pool only after CPU measurements. |
-| High | Search lifecycle | 30-second wait may be too short for depth 22; failed stop recovery does not explicitly restart the engine. | Separate startup/search timeouts, log depth/nodes/NPS/duration, restart on protocol desynchronization. |
-| High | Request cancellation | Browser cancellation does not propagate to the running UCI search. Manual analysis can also return after the position changes. | Propagate cancellation to `stop`; guard responses with request ID and FEN. |
-| High | Public analysis endpoint | No authentication, rate limiting, bounded queue or result cache. | Add per-IP/client limits, bounded queue, HTTP 429 and cache keyed by FEN/depth/options. |
+| High | Stockfish concurrency | One process and one search slot; requests are serialized through a bounded queue of four. | Add per-client/IP rate limits and observable queue metrics; consider a worker pool only after CPU measurements. |
+| High | Search lifecycle | 30-second wait may be too short for depth 22; timeout recovery is bounded but a desynchronized engine is not explicitly restarted. | Separate startup/search timeouts, log depth/nodes/NPS/duration, restart on protocol desynchronization. |
+| High | Request cancellation | Browser cancellation propagates to the running UCI search through AbortSignal. Manual analysis can also return after the position changes. | Propagate cancellation to `stop`; guard responses with request ID and FEN. |
+| High | Public analysis endpoint | No authentication, per-IP rate limiting or result cache; a small in-process queue is bounded. | Add per-IP/client limits, bounded queue, HTTP 429 and cache keyed by FEN/depth/options. |
 | Medium | Multiplayer lifecycle | Rooms live in a process-local Map; disconnect ends a game; restarts clear all rooms. | Add reconnect grace/resume and persistence only when product requirements justify it. |
 | Medium | Socket connection | The multiplayer hook opens a Socket.IO connection on app mount, including AI/local sessions. | Connect lazily when Online mode is entered. |
 | Medium | Health/readiness | Health endpoint reports API liveness and config only; it does not perform an engine readiness check. | Separate liveness from readiness and expose safe engine diagnostics. |
@@ -163,6 +163,16 @@ These are implementation observations, not measured production performance resul
 | Low | Evaluation bar | It shows the last manual analysis, not a live evaluation. | Add explicit auto-analysis policy only after client/server compute strategy is decided. |
 
 Do not assume the server CPU is the sole analysis bottleneck without collecting Render CPU, memory, Stockfish NPS, search duration, achieved depth and concurrency measurements.
+
+## Production security and operational boundaries
+
+- Fastify CORS and Socket.IO CORS use the configured `WEB_ORIGIN` allow-list; the production Blueprint supplies the public web origin.
+- The API binds to `0.0.0.0` for container hosting. Keep the API origin restricted to intended browser origins; CORS is not authentication and does not prevent non-browser clients from calling public endpoints.
+- Analysis input is validated (FEN length and legality, depth 1–22, Elo 1320–3190, MultiPV 1–5). The analysis queue is bounded at four pending/active requests, but there is no per-IP rate limit, authentication or distributed admission control.
+- Socket.IO handlers validate room membership, turn ownership, usernames, UUID-like room IDs, board squares, promotion choices and draw responses. There is no per-socket event rate limiter or room lifetime/idle cleanup policy; rooms are process-local and removed when a player leaves/disconnects.
+- Account routes remain disabled at the application entry point. Retained account service/repository/migration code is not activated and must not be described as available.
+- Docker runtime uses a non-root `appuser`, installs only the Stockfish runtime package in the final stage, and sets `NODE_ENV=production`.
+- Render auto-deploy is off. A passing CI workflow is not evidence of a production deployment or a live smoke test.
 
 ## Tests and verification
 
