@@ -16,6 +16,7 @@ import { pageFromHash, type AppPage, type PlayMode } from "./lib/routes.js";
 import AppShell from "./components/AppShell.js";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+const ARROW_COLORS = ["#16a34a", "#d69e2e", "#e07a36"];
 const DEPTHS = [
   { value: 5, label: "Quick" },
   { value: 10, label: "Standard" },
@@ -376,7 +377,7 @@ export default function App() {
         if (localPgn) next.loadPgn(localPgn);
         else next.load(fen);
         next.move({ from: pending.from, to: pending.to, promotion });
-        if (session.isCurrentGeneration(requestGeneration)) session.commitPosition(next.fen(), next.pgn());
+        session.commitPosition(next.fen(), next.pgn());
         setAnalysis(null);
         setAnalysisError("");
         setPreviewCandidate(null);
