@@ -37,7 +37,7 @@ export function useAiMoveCoordinator({
     fetch(apiUrl("/api/analysis"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen, depth: 22, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) }),
+      body: JSON.stringify({ fen, depth: 5, moveTimeMs: getAiMoveTimeMs(elo), multiPv: 1, ...(elo === null ? {} : { elo }) }),
       signal: controller.signal
     })
       .then(async response => {
