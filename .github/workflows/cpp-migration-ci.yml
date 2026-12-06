@@ -1,0 +1,70 @@
+name: C++ migration validation
+
+on:
+  push:
+    branches: [Cpp-write]
+    paths:
+      - "cpp-migration/**"
+      - ".github/workflows/cpp-migration-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "cpp-migration/**"
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate protocol and generated types
+        working-directory: cpp-migration
+        run: python3 tools/validate_protocol.py
+
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        working-directory: cpp-migration/server
+        run: cmake --preset release
+      - name: Build
+        working-directory: cpp-migration/server
+        run: cmake --build --preset release -j2
+      - name: Unit, layer and end-to-end tests
+        working-directory: cpp-migration/server
+        run: ctest --preset release --output-on-failure --parallel 2
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cpp-migration/apps/web/package.json
+      - name: Install dependencies
+        working-directory: cpp-migration/apps/web
+        run: npm install --no-audit --no-fund
+      - name: Typecheck
+        working-directory: cpp-migration/apps/web
+        run: npm run typecheck
+      - name: Unit tests
+        working-directory: cpp-migration/apps/web
+        run: npm test
+      - name: Production build
+        working-directory: cpp-migration/apps/web
+        run: npm run build
+
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build server and Stockfish image
+        run: docker build --build-arg BUILD_JOBS=2 -f cpp-migration/docker/Dockerfile -t king-chess-cpp-staging:ci cpp-migration
