@@ -1,0 +1,35 @@
+# Render blueprint. A paid instance is recommended: the free tier sleeps (dropping every in-memory
+# game) and has too little CPU for Stockfish.
+services:
+  - type: web
+    name: king-chess-api
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    plan: starter
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: KC_ALLOWED_ORIGINS
+        sync: false            # e.g. https://king-chess-web.onrender.com
+      - key: KC_TRUST_PROXY_HOPS
+        value: "1"             # Render terminates TLS: take the client IP from X-Forwarded-For
+      - key: KC_ENGINE_POOL_SIZE
+        value: "1"
+      - key: KC_LOG_LEVEL
+        value: info
+  - type: web
+    name: king-chess-web
+    runtime: static
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: cd apps/web && npm ci && npm run build
+    staticPublishPath: apps/web/dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false            # e.g. https://king-chess-api.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,0 +1,8 @@
+build/
+build-asan/
+node_modules/
+dist/
+dist-test/
+*.o
+*.a
+.env

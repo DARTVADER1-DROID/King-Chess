@@ -1,0 +1,11 @@
+{
+  "name": "king-chess",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "protocol:check": "python3 tools/validate_protocol.py",
+    "protocol:gen": "python3 tools/gen_ts_types.py",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:test": "npm --prefix apps/web test"
+  }
+}
