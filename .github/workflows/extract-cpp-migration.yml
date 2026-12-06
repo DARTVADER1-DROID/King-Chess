@@ -42,7 +42,7 @@ jobs:
           mkdir -p target/cpp-migration
           cp -a "$tmp/king-chess-cpp/." target/cpp-migration/
           rm -rf "$tmp"
-          test -f target/cpp-migration/CMakeLists.txt
+          test -f target/cpp-migration/server/CMakeLists.txt
           test -f target/cpp-migration/docker/Dockerfile
           echo "Extracted $(find target/cpp-migration -type f | wc -l) files"
 
