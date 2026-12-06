@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: king-chess-cpp-api-staging
+    runtime: docker
+    rootDir: cpp-migration
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    plan: free
+    branch: Cpp-write
+    autoDeployTrigger: off
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: KC_ALLOWED_ORIGINS
+        value: https://king-chess-cpp-web-staging.onrender.com
+      - key: KC_TRUST_PROXY_HOPS
+        value: "1"
+      - key: KC_ENGINE_POOL_SIZE
+        value: "1"
+      - key: KC_LOG_LEVEL
+        value: info
+  - type: web
+    name: king-chess-cpp-web-staging
+    runtime: static
+    rootDir: cpp-migration
+    branch: Cpp-write
+    autoDeployTrigger: off
+    buildCommand: cd apps/web && npm install --no-audit --no-fund && npm run build
+    staticPublishPath: apps/web/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://king-chess-cpp-api-staging.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
