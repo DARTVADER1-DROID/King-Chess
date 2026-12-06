@@ -23,7 +23,7 @@ services:
     runtime: static
     branch: main
     autoDeployTrigger: checksPass
-    buildCommand: cd apps/web && npm install --no-audit --no-fund && npm run build
+    buildCommand: cd apps/web && npm install --ignore-scripts --no-audit --no-fund && npm run build
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_URL
