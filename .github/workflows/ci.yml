@@ -22,7 +22,7 @@ jobs:
         run: cmake --preset ${{ matrix.preset }}
       - name: Build
         working-directory: server
-        run: cmake --build --preset ${{ matrix.preset }} -j
+        run: cmake --build --preset ${{ matrix.preset }} -j 2
       - name: Test (unit, layers, end-to-end)
         working-directory: server
         run: ctest --preset ${{ matrix.preset }}
@@ -42,11 +42,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - name: Install (fails without a committed package-lock.json)
+      - name: Install dependencies
         working-directory: apps/web
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - working-directory: apps/web
         run: npm run typecheck
       - working-directory: apps/web
