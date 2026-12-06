@@ -1,0 +1,62 @@
+name: Extract C++ migration archive
+
+on:
+  push:
+    branches: [Cpp-write]
+    paths:
+      - ".github/workflows/extract-cpp-migration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-cpp-migration
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: Cpp-write
+          path: target
+          persist-credentials: true
+
+      - name: Validate and extract archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="target/king-chess-cpp.zip"
+          test -f "$archive"
+          listing="$(unzip -Z1 "$archive")"
+          if printf '%s\n' "$listing" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+            echo "Unsafe archive path detected" >&2
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          unzip -q "$archive" -d "$tmp"
+          test -d "$tmp/king-chess-cpp"
+          mkdir -p target/cpp-migration
+          cp -a "$tmp/king-chess-cpp/." target/cpp-migration/
+          rm -rf "$tmp"
+          test -f target/cpp-migration/CMakeLists.txt
+          test -f target/cpp-migration/docker/Dockerfile
+          echo "Extracted $(find target/cpp-migration -type f | wc -l) files"
+
+      - name: Commit extracted source
+        working-directory: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cpp-migration
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to commit"
+            exit 0
+          fi
+          git commit -m "Extract C++ migration into isolated cpp-migration directory"
+          git push origin HEAD:Cpp-write
