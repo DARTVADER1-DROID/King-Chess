@@ -3,8 +3,8 @@ import { AI_RATING_OPTIONS } from "../lib/aiRatings.js";
 interface PlayerSettingsProps {
   playerName: string;
   onPlayerNameChange: (value: string) => void;
-  aiColor: "w" | "b";
-  onAiColorChange: (value: "w" | "b") => void;
+  humanColor: "white" | "black";
+  onHumanColorChange: (value: "white" | "black") => void;
   aiRating: number | null;
   onAiRatingChange: (value: number | null) => void;
   analysisEnabled: boolean;
@@ -13,7 +13,9 @@ interface PlayerSettingsProps {
   onEvaluationBarEnabledChange: (value: boolean) => void;
 }
 
-
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={on} className={on ? "toggle-switch on" : "toggle-switch"} onClick={() => onChange(!on)}><span /></button>;
+}
 
 export default function PlayerSettings(props: PlayerSettingsProps) {
   return (
@@ -25,14 +27,14 @@ export default function PlayerSettings(props: PlayerSettingsProps) {
       <label className="settings-field">
         <span>PLAYER DISPLAY NAME</span>
         <input value={props.playerName} maxLength={24} onChange={event => props.onPlayerNameChange(event.target.value)} />
-        <small>Used when creating or joining online rooms. Accounts and cloud profiles remain disabled.</small>
+        <small>Shown to your opponent in online rooms.</small>
       </label>
       <div className="settings-grid">
         <label className="settings-field">
           <span>DEFAULT SIDE VS AI</span>
-          <select value={props.aiColor} onChange={event => props.onAiColorChange(event.target.value as "w" | "b")}>
-            <option value="b">Play White</option>
-            <option value="w">Play Black</option>
+          <select value={props.humanColor} onChange={event => props.onHumanColorChange(event.target.value === "black" ? "black" : "white")}>
+            <option value="white">Play White</option>
+            <option value="black">Play Black</option>
           </select>
         </label>
         <label className="settings-field">
@@ -41,16 +43,16 @@ export default function PlayerSettings(props: PlayerSettingsProps) {
             {AI_RATING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             <option value="max">Maximum · unrestricted</option>
           </select>
-          <small>Stockfish UCI_Elo strength limiting; rated presets begin at 1320 Elo.</small>
+          <small>Stockfish UCI_Elo strength limiting. The server reports the supported range.</small>
         </label>
       </div>
       <div className="settings-preference">
-        <div><strong id="settings-analysis-label">Position analysis</strong><small id="settings-analysis-description">Show engine arrows and candidate variations.</small></div>
-        <button type="button" role="switch" aria-labelledby="settings-analysis-label" aria-describedby="settings-analysis-description" aria-checked={props.analysisEnabled} className={props.analysisEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onAnalysisEnabledChange(!props.analysisEnabled)}><span aria-hidden="true" /></button>
+        <div><strong>Analysis arrows</strong><small>Show engine arrows and candidate variations on the Analysis page.</small></div>
+        <Toggle on={props.analysisEnabled} onChange={props.onAnalysisEnabledChange} />
       </div>
       <div className="settings-preference">
-        <div><strong id="settings-evaluation-label">Evaluation bar</strong><small id="settings-evaluation-description">Show the White-versus-Black evaluation beside the board.</small></div>
-        <button type="button" role="switch" aria-labelledby="settings-evaluation-label" aria-describedby="settings-evaluation-description" aria-checked={props.evaluationBarEnabled} className={props.evaluationBarEnabled ? "toggle-switch on" : "toggle-switch"} onClick={() => props.onEvaluationBarEnabledChange(!props.evaluationBarEnabled)}><span aria-hidden="true" /></button>
+        <div><strong>Evaluation bar</strong><small>Show the White-versus-Black evaluation beside the board once a position is analysed.</small></div>
+        <Toggle on={props.evaluationBarEnabled} onChange={props.onEvaluationBarEnabledChange} />
       </div>
     </section>
   );

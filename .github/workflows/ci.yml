@@ -1,83 +1,63 @@
 name: CI
-
 on:
   push:
-    branches: ["main", "refactor/**", "optimize/**", "feat/**"]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
-concurrency:
-  group: king-chess-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
+  server:
+    name: server (${{ matrix.preset }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # Use the matching Playwright image: Chromium and its Linux libraries are preinstalled.
-    container:
-      image: mcr.microsoft.com/playwright:v1.55.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [release, asan]
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Audit production dependencies
-        run: pnpm audit --prod --audit-level high
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Configure
+        working-directory: server
+        run: cmake --preset ${{ matrix.preset }}
       - name: Build
-        run: pnpm build
-      - name: Test
-        run: pnpm test
-      - name: Set up Python test runner
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install Python browser-test dependencies
-        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
-      - name: Verify preinstalled Playwright browser
-        run: python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()"
-      - name: Run Python unit and browser functional tests
-        run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Upload responsive workspace screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: phase7-responsive-visual-baseline-${{ github.run_number }}
-          path: test-results/visual-baseline/
-          if-no-files-found: warn
-          retention-days: 14
+        working-directory: server
+        run: cmake --build --preset ${{ matrix.preset }} -j
+      - name: Test (unit, layers, end-to-end)
+        working-directory: server
+        run: ctest --preset ${{ matrix.preset }}
 
-  engine-benchmark:
+  protocol:
+    name: protocol drift
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - run: python3 tools/validate_protocol.py
+
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Stockfish
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends stockfish
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Compare AI and analysis search profiles
-        run: |
-          STOCKFISH_PATH=/usr/games/stockfish BENCH_DEPTH=12 BENCH_REPEATS=3 pnpm --filter @king-chess/server exec tsx scripts/benchmark-multipv.ts | tee engine-benchmark.md
-          cat engine-benchmark.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload benchmark report
-        uses: actions/upload-artifact@v4
-        with:
-          name: stockfish-multipv-benchmark
-          path: engine-benchmark.md
-          if-no-files-found: error
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install (fails without a committed package-lock.json)
+        working-directory: apps/web
+        run: npm ci
+      - working-directory: apps/web
+        run: npm run typecheck
+      - working-directory: apps/web
+        run: npm test
+      - working-directory: apps/web
+        run: npm run build
+
+  image:
+    name: container image
+    runs-on: ubuntu-24.04
+    needs: [server]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile -t king-chess-server:ci .

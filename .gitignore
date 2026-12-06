@@ -1,11 +1,8 @@
+build/
+build-asan/
 node_modules/
 dist/
-coverage/
+dist-test/
+*.o
+*.a
 .env
-.env.*
-!.env.example
-.DS_Store
-*.log
-.vscode/
-.idea/
-test-results/
