@@ -1,0 +1,326 @@
+[
+ {
+  "name": "not_json",
+  "message": "{nope",
+  "code": "INVALID_JSON"
+ },
+ {
+  "name": "duplicate_keys",
+  "message": "{\"v\":1,\"v\":1,\"type\":\"ping\"}",
+  "code": "INVALID_JSON"
+ },
+ {
+  "name": "array_message",
+  "message": [
+   1,
+   2
+  ],
+  "code": "INVALID_MESSAGE"
+ },
+ {
+  "name": "missing_version",
+  "message": {
+   "type": "ping"
+  },
+  "code": "INVALID_MESSAGE"
+ },
+ {
+  "name": "wrong_version",
+  "message": {
+   "v": 2,
+   "type": "ping",
+   "id": "r1"
+  },
+  "code": "UNSUPPORTED_VERSION"
+ },
+ {
+  "name": "missing_type",
+  "message": {
+   "v": 1
+  },
+  "code": "INVALID_MESSAGE"
+ },
+ {
+  "name": "unknown_type",
+  "message": {
+   "v": 1,
+   "type": "game.explode",
+   "id": "r1"
+  },
+  "code": "UNKNOWN_TYPE"
+ },
+ {
+  "name": "id_not_string",
+  "message": {
+   "v": 1,
+   "type": "ping",
+   "id": 5
+  },
+  "code": "INVALID_MESSAGE"
+ },
+ {
+  "name": "payload_array",
+  "message": {
+   "v": 1,
+   "type": "ping",
+   "payload": []
+  },
+  "code": "INVALID_MESSAGE"
+ },
+ {
+  "name": "move_bad_square",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "expectedPly": 0,
+    "from": "e9",
+    "to": "e4"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "move_bad_promotion",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "expectedPly": 0,
+    "from": "a7",
+    "to": "a8",
+    "promotion": "k"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "move_missing_ply",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "from": "e2",
+    "to": "e4"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "move_negative_ply",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "expectedPly": -1,
+    "from": "e2",
+    "to": "e4"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "move_float_ply",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "expectedPly": 1.5,
+    "from": "e2",
+    "to": "e4"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_empty_name",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "   "
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_long_name",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_control_char",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "a\u0007b"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_bad_color",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "A",
+    "color": "purple"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_bad_mode",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "A",
+    "mode": "ranked"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_short_base",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "A",
+    "timeControl": {
+     "baseSeconds": 10
+    }
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_untimed_increment",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "A",
+    "timeControl": {
+     "incrementSeconds": 5
+    }
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "create_elo_string",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "A",
+    "mode": "engine",
+    "engine": {
+     "elo": "high"
+    }
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "join_bad_id",
+  "message": {
+   "v": 1,
+   "type": "game.join",
+   "id": "r1",
+   "payload": {
+    "gameId": "../etc",
+    "name": "B"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "resume_long_token",
+  "message": {
+   "v": 1,
+   "type": "game.resume",
+   "id": "r1",
+   "payload": {
+    "gameId": "g",
+    "seatToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "draw_respond_string",
+  "message": {
+   "v": 1,
+   "type": "game.draw.respond",
+   "id": "r1",
+   "payload": {
+    "accept": "yes"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "analysis_no_fen",
+  "message": {
+   "v": 1,
+   "type": "analysis.request",
+   "id": "r1",
+   "payload": {}
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "analysis_long_fen",
+  "message": {
+   "v": 1,
+   "type": "analysis.request",
+   "id": "r1",
+   "payload": {
+    "fen": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ },
+ {
+  "name": "analysis_depth_huge",
+  "message": {
+   "v": 1,
+   "type": "analysis.request",
+   "id": "r1",
+   "payload": {
+    "fen": "8/8/8/8/8/8/8/K6k w - - 0 1",
+    "depth": 1000
+   }
+  },
+  "code": "INVALID_PAYLOAD"
+ }
+]

@@ -1,30 +1,33 @@
+# Canonical production deployment: one C++ API and one static web client.
 services:
   - type: web
-    name: king-chess-api
+    name: king-chess-api-yrlt
     runtime: docker
-    plan: free
-    region: singapore
-    branch: main
-    autoDeployTrigger: 'off'
-    dockerfilePath: ./Dockerfile
+    dockerfilePath: ./docker/Dockerfile
     dockerContext: .
-    healthCheckPath: /api/health
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health/ready
     envVars:
-      - key: WEB_ORIGIN
-        value: https://king-chess-web-yrlt.onrender.com
-
+      - key: KC_ALLOWED_ORIGINS
+        sync: false
+      - key: KC_TRUST_PROXY_HOPS
+        value: "1"
+      - key: KC_ENGINE_POOL_SIZE
+        value: "1"
+      - key: KC_LOG_LEVEL
+        value: info
   - type: web
-    name: king-chess-web
+    name: king-chess-web-yrlt
     runtime: static
     branch: main
-    autoDeployTrigger: 'off'
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @king-chess/web build
+    autoDeployTrigger: checksPass
+    buildCommand: cd apps/web && npm install --no-audit --no-fund && npm run build
     staticPublishPath: apps/web/dist
     envVars:
-      - key: SKIP_INSTALL_DEPS
-        value: "true"
       - key: VITE_API_URL
-        value: https://king-chess-api-yrlt.onrender.com
+        sync: false
     routes:
       - type: rewrite
         source: /*

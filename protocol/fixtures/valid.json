@@ -1,0 +1,244 @@
+[
+ {
+  "name": "hello",
+  "message": {
+   "v": 1,
+   "type": "session.hello",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "ping",
+  "message": {
+   "v": 1,
+   "type": "ping",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "create_online_default",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "Alice"
+   }
+  }
+ },
+ {
+  "name": "create_online_black_timed",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "Alice",
+    "color": "black",
+    "timeControl": {
+     "baseSeconds": 300,
+     "incrementSeconds": 3
+    }
+   }
+  }
+ },
+ {
+  "name": "create_engine_with_elo",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "Me",
+    "mode": "engine",
+    "color": "random",
+    "engine": {
+     "elo": 1800
+    }
+   }
+  }
+ },
+ {
+  "name": "create_unicode_name",
+  "message": {
+   "v": 1,
+   "type": "game.create",
+   "id": "r1",
+   "payload": {
+    "name": "Zoë ♞"
+   }
+  }
+ },
+ {
+  "name": "join",
+  "message": {
+   "v": 1,
+   "type": "game.join",
+   "id": "r1",
+   "payload": {
+    "gameId": "3f2b8c1e-aaaa-bbbb-cccc-1234567890ab",
+    "name": "Bob"
+   }
+  }
+ },
+ {
+  "name": "resume",
+  "message": {
+   "v": 1,
+   "type": "game.resume",
+   "id": "r1",
+   "payload": {
+    "gameId": "abc-123",
+    "seatToken": "Zm9vYmFy_-",
+    "lastSeenPly": 12
+   }
+  }
+ },
+ {
+  "name": "move",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "abc-123",
+    "expectedPly": 0,
+    "from": "e2",
+    "to": "e4"
+   }
+  }
+ },
+ {
+  "name": "move_promotion",
+  "message": {
+   "v": 1,
+   "type": "game.move",
+   "id": "r1",
+   "payload": {
+    "gameId": "abc-123",
+    "expectedPly": 14,
+    "from": "h7",
+    "to": "g8",
+    "promotion": "n"
+   }
+  }
+ },
+ {
+  "name": "resign",
+  "message": {
+   "v": 1,
+   "type": "game.resign",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "draw_offer",
+  "message": {
+   "v": 1,
+   "type": "game.draw.offer",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "draw_respond",
+  "message": {
+   "v": 1,
+   "type": "game.draw.respond",
+   "id": "r1",
+   "payload": {
+    "accept": true
+   }
+  }
+ },
+ {
+  "name": "draw_claim",
+  "message": {
+   "v": 1,
+   "type": "game.draw.claim",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "rematch_offer",
+  "message": {
+   "v": 1,
+   "type": "game.rematch.offer",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "rematch_respond",
+  "message": {
+   "v": 1,
+   "type": "game.rematch.respond",
+   "id": "r1",
+   "payload": {
+    "accept": false
+   }
+  }
+ },
+ {
+  "name": "takeback",
+  "message": {
+   "v": 1,
+   "type": "game.takeback",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "leave",
+  "message": {
+   "v": 1,
+   "type": "game.leave",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "engine_retry",
+  "message": {
+   "v": 1,
+   "type": "game.engine.retry",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "analysis_min",
+  "message": {
+   "v": 1,
+   "type": "analysis.request",
+   "id": "r1",
+   "payload": {
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+   }
+  }
+ },
+ {
+  "name": "analysis_full",
+  "message": {
+   "v": 1,
+   "type": "analysis.request",
+   "id": "r1",
+   "payload": {
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "depth": 20,
+    "multiPv": 3,
+    "elo": 2000
+   }
+  }
+ },
+ {
+  "name": "analysis_cancel",
+  "message": {
+   "v": 1,
+   "type": "analysis.cancel",
+   "id": "r1"
+  }
+ },
+ {
+  "name": "no_id",
+  "message": {
+   "v": 1,
+   "type": "ping"
+  }
+ }
+]
