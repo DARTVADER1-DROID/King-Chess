@@ -4,15 +4,17 @@
 # STOCKFISH_REF to a commit you have verified and (optionally) add a checksum of the source archive.
 ARG STOCKFISH_REF=sf_17.1
 ARG STOCKFISH_ARCH=x86-64-modern
+ARG BUILD_JOBS=2
 
 FROM debian:bookworm-slim AS engine
 ARG STOCKFISH_REF
 ARG STOCKFISH_ARCH
+ARG BUILD_JOBS
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential git ca-certificates wget \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch "${STOCKFISH_REF}" https://github.com/official-stockfish/Stockfish.git /src
 WORKDIR /src/src
-RUN make -j"$(nproc)" build ARCH="${STOCKFISH_ARCH}" && strip stockfish
+RUN make -j"${BUILD_JOBS}" build ARCH="${STOCKFISH_ARCH}" && strip stockfish
 
 FROM debian:bookworm-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake python3 \
