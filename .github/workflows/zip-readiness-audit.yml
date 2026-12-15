@@ -121,3 +121,5 @@ jobs:
           fi
           git commit -m "Apply tested king-chess-cpp ZIP updates"
           git push origin HEAD:audit/zip-deployment-readiness
+
+# Re-run extraction against the latest ZIP overlay for deployment.
