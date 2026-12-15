@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - audit/zip-deployment-readiness
 
 permissions:
   contents: write
@@ -86,6 +83,7 @@ jobs:
             exit 0
           fi
           git commit -m "Apply tested king-chess-cpp ZIP updates"
+          git pull --rebase origin audit/zip-deployment-readiness
           git push origin HEAD:audit/zip-deployment-readiness
 
       - name: Inspect deployment configuration
