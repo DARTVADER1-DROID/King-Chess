@@ -66,3 +66,42 @@ jobs:
       - name: Frontend unit tests
         working-directory: apps/web
         run: npm test
+
+      - name: Inspect deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== Render Blueprint ==="
+          sed -n '1,260p' render.yaml
+          echo "=== Dockerfile ==="
+          sed -n '1,240p' docker/Dockerfile
+          echo "=== Frontend Vite config ==="
+          sed -n '1,220p' apps/web/vite.config.ts
+          echo "=== Frontend entry point ==="
+          cat apps/web/src/main.tsx
+          echo "=== Frontend environment template ==="
+          cat apps/web/.env.example
+          echo "=== Root package scripts ==="
+          cat package.json
+          echo "=== Archive implementation status ==="
+          sed -n '1,220p' docs/IMPLEMENTATION_STATUS.md
+
+      - name: Validate protocol compatibility
+        run: python3 tools/validate_protocol.py
+
+      - name: Build and test C++ server (release)
+        working-directory: server
+        run: |
+          cmake --preset release
+          cmake --build --preset release -j 2
+          ctest --preset release
+
+      - name: Build and test C++ server (ASAN)
+        working-directory: server
+        run: |
+          cmake --preset asan
+          cmake --build --preset asan -j 2
+          ctest --preset asan
+
+      - name: Build production container image
+        run: docker build -f docker/Dockerfile -t king-chess-server:zip-audit .
