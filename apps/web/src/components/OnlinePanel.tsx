@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { ConnectionStatus } from "../hooks/useGameConnection.js";
 import type { RoomView } from "../lib/gameState.js";
+import Button from "./ui/Button.js";
+import { Field, Section, Segmented, inputClass } from "./ui/Controls.js";
 
 export const TIME_CONTROLS = [
   { id: "untimed", label: "Untimed", baseSeconds: 0, incrementSeconds: 0 },
-  { id: "3+2", label: "Blitz 3+2", baseSeconds: 180, incrementSeconds: 2 },
-  { id: "5+0", label: "Blitz 5+0", baseSeconds: 300, incrementSeconds: 0 },
-  { id: "10+0", label: "Rapid 10+0", baseSeconds: 600, incrementSeconds: 0 },
-  { id: "15+10", label: "Rapid 15+10", baseSeconds: 900, incrementSeconds: 10 }
+  { id: "3+2", label: "3+2", baseSeconds: 180, incrementSeconds: 2 },
+  { id: "5+0", label: "5+0", baseSeconds: 300, incrementSeconds: 0 },
+  { id: "10+0", label: "10+0", baseSeconds: 600, incrementSeconds: 0 },
+  { id: "15+10", label: "15+10", baseSeconds: 900, incrementSeconds: 10 }
 ] as const;
+type TimeId = (typeof TIME_CONTROLS)[number]["id"];
 
 interface OnlinePanelProps {
   status: ConnectionStatus;
@@ -23,67 +26,72 @@ interface OnlinePanelProps {
 export default function OnlinePanel({ status, room, username, onUsernameChange, onCreate, onJoin, onLeave }: OnlinePanelProps) {
   const [joinCode, setJoinCode] = useState("");
   const [color, setColor] = useState<"white" | "black" | "random">("white");
-  const [tcId, setTcId] = useState<(typeof TIME_CONTROLS)[number]["id"]>("untimed");
+  const [tcId, setTcId] = useState<TimeId>("untimed");
   const [copied, setCopied] = useState(false);
   const connected = status === "open";
+
   useEffect(() => {
     if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2000);  // CLI-11: the label resets
+    const t = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(t);
   }, [copied]);
 
   function copyInviteCode() {
     if (!room) return;
-    const done = () => setCopied(true);
-    if (navigator.clipboard) void navigator.clipboard.writeText(room.gameId).then(done).catch(() => window.prompt("Copy the invite code:", room.gameId));
-    else window.prompt("Copy the invite code:", room.gameId);  // plain HTTP has no clipboard API
+    if (navigator.clipboard) void navigator.clipboard.writeText(room.gameId).then(() => setCopied(true)).catch(() => window.prompt("Copy the invite code:", room.gameId));
+    else window.prompt("Copy the invite code:", room.gameId);
   }
-
   function submitJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onJoin(joinCode.trim());
   }
 
   const tc = TIME_CONTROLS.find(t => t.id === tcId) ?? TIME_CONTROLS[0];
+
+  if (room) {
+    return (
+      <Section title="Your game">
+        {room.state === "waiting" && (
+          <>
+            <p className="text-xs text-mute">Invite code. Send it to your opponent.</p>
+            <p className="mt-1 break-all rounded-lg bg-night px-3 py-2.5 text-sm font-medium text-ivory ring-1 ring-white/10 select-all">{room.gameId}</p>
+          </>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+          <p className="rounded-lg bg-raised px-3 py-2"><span className="block text-xs text-mute">White</span>{room.players.white?.name ?? "Waiting"}</p>
+          <p className="rounded-lg bg-raised px-3 py-2"><span className="block text-xs text-mute">Black</span>{room.players.black?.name ?? "Waiting"}</p>
+        </div>
+        <div className="mt-4 flex gap-2">
+          {room.state === "waiting" && <Button variant="primary" className="flex-1" onClick={copyInviteCode} icon={copied ? "check" : undefined}>{copied ? "Copied" : "Copy invite code"}</Button>}
+          <Button variant="secondary" className="flex-1" onClick={onLeave} icon="exit">Leave game</Button>
+        </div>
+      </Section>
+    );
+  }
+
   return (
-    <section className="multiplayer-panel">
-      <div className="multiplayer-heading">
-        <div><p className="eyebrow">PLAY WITH A FRIEND</p><h2>Multiplayer</h2></div>
-        <span className={`connection-label ${connected ? "connected" : ""}`}><i />{connected ? "Realtime connected" : status === "closed" ? "Reconnecting…" : "Connecting to realtime server"}</span>
-      </div>
-      {room ? (
-        <div className="room-active">
-          <div className="room-code"><span>INVITE CODE</span><strong>{room.gameId}</strong></div>
-          <div className="room-players">
-            <span>♔ {room.players.white?.name ?? "Waiting for White"}</span>
-            <span>♚ {room.players.black?.name ?? "Waiting for Black"}</span>
+    <>
+      <Section title="Create a game" aside={<span className="text-xs text-mute">{connected ? "Server ready" : "Waiting for the server"}</span>}>
+        <div className="grid gap-4">
+          <Field label="Your name"><input className={inputClass} value={username} maxLength={24} onChange={e => onUsernameChange(e.target.value)} placeholder="Enter a name" /></Field>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ivory">Play as</span>
+            <Segmented label="Play as" value={color} onChange={setColor} options={[{ value: "white", label: "White" }, { value: "black", label: "Black" }, { value: "random", label: "Random" }]} />
           </div>
-          <div className="room-actions">
-            {room.state === "waiting" && <button className="lobby-button" onClick={copyInviteCode}>{copied ? "Copied" : "Copy invite code"}</button>}
-            <button className="lobby-button secondary" onClick={onLeave}>Leave game</button>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ivory">Time control</span>
+            <Segmented label="Time control" value={tcId} onChange={setTcId} options={TIME_CONTROLS.map(t => ({ value: t.id, label: t.label }))} />
           </div>
+          <Button variant="primary" icon="plus" disabled={!connected || !username.trim()} onClick={() => onCreate({ color, timeControl: { baseSeconds: tc.baseSeconds, incrementSeconds: tc.incrementSeconds } })}>Create game</Button>
         </div>
-      ) : (
-        <div className="lobby-controls">
-          <label className="lobby-field"><span>YOUR NAME</span><input value={username} maxLength={24} onChange={event => onUsernameChange(event.target.value)} placeholder="Enter a name" /></label>
-          <label className="lobby-field"><span>PLAY AS</span>
-            <select value={color} onChange={event => setColor(event.target.value as "white" | "black" | "random")}>
-              <option value="white">White</option><option value="black">Black</option><option value="random">Random</option>
-            </select>
-          </label>
-          <label className="lobby-field"><span>TIME</span>
-            <select value={tcId} onChange={event => setTcId(event.target.value as typeof tcId)}>
-              {TIME_CONTROLS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-          </label>
-          <button className="lobby-button" onClick={() => onCreate({ color, timeControl: { baseSeconds: tc.baseSeconds, incrementSeconds: tc.incrementSeconds } })} disabled={!connected || !username.trim()}>Create game</button>
-          <form className="join-form" onSubmit={submitJoin}>
-            <input aria-label="Invite code" value={joinCode} onChange={event => setJoinCode(event.target.value)} placeholder="Paste invite code" />
-            <button className="lobby-button secondary" type="submit" disabled={!connected || !username.trim() || !joinCode.trim()}>Join game</button>
-          </form>
-        </div>
-      )}
-      <p className="multiplayer-note">Create a room and share its invite code. The server validates every move, keeps the clocks, and holds your seat if your connection drops.</p>
-    </section>
+      </Section>
+      <Section title="Join with a code">
+        <form onSubmit={submitJoin} className="grid gap-3">
+          <input aria-label="Invite code" className={inputClass} value={joinCode} onChange={e => setJoinCode(e.target.value)} placeholder="Paste the invite code" />
+          <Button type="submit" variant="secondary" disabled={!connected || !username.trim() || !joinCode.trim()}>Join game</Button>
+        </form>
+        <p className="mt-3 text-xs leading-relaxed text-mute">The server checks every move and keeps the clocks. If your connection drops, your seat is held for a minute.</p>
+      </Section>
+    </>
   );
 }

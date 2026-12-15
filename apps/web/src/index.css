@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/* Self-hosted, subset fonts (SIL OFL): see src/assets/fonts. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("./assets/fonts/dm-sans-var.woff") format("woff");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anton";
+  src: url("./assets/fonts/anton.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+  Design tokens. The look is a tournament hall at night: a blue-black room, ivory text, slate panels and one
+  warm signal colour that only ever means "this is live" (the running clock, the primary action).
+*/
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
+
+  --color-night: #0f1318;
+  --color-panel: #151a21;
+  --color-raised: #1d242d;
+  --color-ivory: #ece6d6;
+  --color-mute: #8d97a6;
+  --color-signal: #f0b35a;
+  --color-danger: #e5736b;
+  --color-ok: #7fc8a9;
+  --color-board-light: #d9d2bf;
+  --color-board-dark: #55657f;
+
+  --animate-rise: rise 160ms ease-out;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  @keyframes rise { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(240 179 90 / 0); } 50% { box-shadow: 0 0 22px 0 rgb(240 179 90 / .22); } }
+}
+
+@layer base {
+  html { color-scheme: dark; background: var(--color-night); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--color-night); color: var(--color-ivory); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+  ::selection { background: rgb(240 179 90 / .35); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}
+
+@layer components {
+  /* ---- board ---- */
+  .board {
+    position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); aspect-ratio: 1 / 1;
+    border-radius: 12px; overflow: hidden; container-type: inline-size; touch-action: manipulation; user-select: none;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / .09), 0 30px 70px -30px rgb(0 0 0 / .9);
+  }
+  .sq { position: relative; display: block; min-width: 0; padding: 0; border: 0; border-radius: 0; background: var(--color-board-light); color: var(--color-board-dark); }
+  .sq[data-dark="true"] { background: var(--color-board-dark); color: var(--color-board-light); }
+  .sq::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  /* highlights are solid colours chosen per square colour: a translucent overlay turns muddy on the slate squares */
+  .sq[data-last="true"] { background: #e9d58f; }
+  .sq[data-last="true"][data-dark="true"] { background: #8f9a62; }
+  .sq[data-selected="true"] { background: #f2c45c; }
+  .sq[data-selected="true"][data-dark="true"] { background: #d5a640; }
+  .sq[data-check="true"]::before { background: radial-gradient(circle at 50% 50%, rgb(229 115 107 / .85), rgb(229 115 107 / 0) 72%); }
+  .sq[data-target="true"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); border-radius: 999px; background: rgb(15 19 24 / .34); pointer-events: none; }
+  .sq[data-capture="true"]::after { content: ""; position: absolute; inset: 5%; border-radius: 999px; border: 5cqw solid rgb(15 19 24 / .0); box-shadow: inset 0 0 0 1.1cqw rgb(15 19 24 / .42); pointer-events: none; }
+  .sq .coord { position: absolute; font-size: clamp(8px, 2.5cqw, 12px); font-weight: 600; line-height: 1; opacity: .85; pointer-events: none; }
+  .sq .coord-rank { top: 3%; left: 6%; }
+  .sq .coord-file { bottom: 4%; right: 6%; }
+  .piece-static { stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+  .piece { position: absolute; inset: 4%; width: 92%; height: 92%; pointer-events: none; fill-rule: nonzero; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 1px 0.6px rgb(0 0 0 / .35)); }
+  .piece-w { fill: #f3eee2; stroke: #10151b; }
+  .piece-b { fill: #1c222b; stroke: #a3aebf; }
+  .piece .eye, .piece-static .eye { stroke: none; fill: #10151b; }
+  .piece-b .eye { fill: #a3aebf; }
+  .piece .detail, .piece-static .detail { fill: none; }
+
+  /* ---- clock ---- */
+  .clock-digit { display: inline-block; width: .6em; text-align: center; }
+  .clock-sep { display: inline-block; width: .3em; text-align: center; }
+}

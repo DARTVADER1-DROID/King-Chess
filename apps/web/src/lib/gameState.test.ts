@@ -54,8 +54,8 @@ test("GAME-03: a finished game stays on screen with its result", () => {
   assert.equal(s.room?.state, "finished");
   assert.deepEqual(s.room?.result, { result: "0-1", reason: "checkmate" });
   assert.equal(s.opponent, "left");
-  assert.equal(describeResult("0-1", "checkmate"), "Checkmate · Black wins");
-  assert.equal(describeResult("1/2-1/2", "agreement"), "Draw agreed · Draw");
+  assert.equal(describeResult("0-1", "checkmate"), "Checkmate. Black wins.");
+  assert.equal(describeResult("1/2-1/2", "agreement"), "Draw agreed. The game is drawn.");
 });
 
 test("draw and rematch state follow the server", () => {

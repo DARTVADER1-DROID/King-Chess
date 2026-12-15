@@ -1,6 +1,8 @@
 import type { AnalysisResult } from "../protocol.generated.js";
 import { describeScore, formatScore, type Turn } from "../lib/evaluation.js";
 import { ARROW_COLORS } from "./Board.js";
+import Button from "./ui/Button.js";
+import { Section, Segmented } from "./ui/Controls.js";
 
 export const DEPTHS = [
   { value: 5, label: "Quick" },
@@ -16,7 +18,7 @@ interface AnalysisPanelProps {
   depth: number;
   onDepth(value: number): void;
   analyzing: boolean;
-  disabledReason: string | null;  // why the button is unavailable (locked in a live game, game over, ...)
+  disabledReason: string | null;
   onAnalyze(): void;
   error: string;
   shown: ShownAnalysis | null;
@@ -28,41 +30,39 @@ interface AnalysisPanelProps {
 export default function AnalysisPanel(p: AnalysisPanelProps) {
   const a = p.shown;
   return (
-    <section className="side-card analysis-card">
-      <div className="card-title-row"><div><p className="eyebrow">POWERED BY STOCKFISH</p><h2>Position analysis</h2></div><span className="engine-icon">⌁</span></div>
-      <label className="field-label" htmlFor="depth">Analysis depth</label>
-      <div className="depth-options" id="depth">
-        {DEPTHS.map(item => <button key={item.value} className={p.depth === item.value ? "depth-option active" : "depth-option"} onClick={() => p.onDepth(item.value)}>{item.label}<small>{item.value}</small></button>)}
-      </div>
-      <button className="analyze-button" onClick={p.onAnalyze} disabled={p.analyzing || p.disabledReason !== null}>
-        {p.analyzing ? <><span className="spinner" /> Analysing…</> : <>Analyse position <span>→</span></>}
-      </button>
-      {p.disabledReason && <p className="analysis-note">{p.disabledReason}</p>}
-      {p.error && <p className="analysis-error" role="alert">{p.error}</p>}
+    <>
+      <Section title="Analyse this position">
+        <p className="mb-2 text-sm text-mute">Search depth</p>
+        <Segmented label="Search depth" value={p.depth} onChange={p.onDepth} options={DEPTHS.map(d => ({ value: d.value, label: d.label }))} />
+        <Button variant="primary" className="mt-4 w-full" icon="chart" disabled={p.analyzing || p.disabledReason !== null} onClick={p.onAnalyze}>{p.analyzing ? "Analysing" : "Analyse position"}</Button>
+        {p.disabledReason && <p className="mt-3 text-sm leading-relaxed text-mute">{p.disabledReason}</p>}
+        {p.error && <p role="alert" className="mt-3 text-sm leading-relaxed text-danger">{p.error}</p>}
+      </Section>
       {a && (
-        <div className="analysis-result" aria-live="polite">
-          <div className="evaluation"><span>Evaluation</span><strong>{describeScore(a.result.score, a.turn)}</strong></div>
-          <div className="stat-row"><span>Best move</span><strong>{a.result.bestMove ?? "—"}</strong></div>
-          {p.arrowsEnabled && a.result.lines.length > 0 && (
-            <div className="candidate-list">
-              <span className="candidate-heading">Top candidate moves · tap to preview</span>
-              {a.result.lines.map((line, index) => (
-                <button key={line.rank} className={p.previewCandidate === index ? "candidate-row active" : "candidate-row"} onClick={() => p.onPreview(index)}>
-                  <span className="candidate-rank" style={{ color: ARROW_COLORS[index % ARROW_COLORS.length] }}>{line.rank}</span>
-                  <strong>{line.pv[0] ?? "—"}</strong>
-                  <span>{formatScore(line.score, a.turn)}</span>
-                  <i style={{ background: ARROW_COLORS[index % ARROW_COLORS.length] }} />
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="stat-row"><span>Nodes</span><strong>{a.result.nodes.toLocaleString()}</strong></div>
-          <div className="stat-row"><span>Time</span><strong>{a.result.timeMs} ms</strong></div>
-          <div className="pv-line"><span>Principal variation</span><p>{a.result.pv.join("  ") || "No line returned"}</p></div>
-          <small className="score-note">Scores are from White's point of view · depth {a.result.depth}{a.result.truncated ? " · stopped early at the time limit" : ""}{a.result.fromCache ? " · cached" : ""}</small>
-        </div>
+        <Section title="Result" aside={<span className="text-xs text-mute">depth {a.result.depth}</span>}>
+          <div aria-live="polite">
+            <p className="text-xl font-semibold text-ivory">{describeScore(a.result.score, a.turn)}</p>
+            <p className="mt-1 text-sm text-mute">Best move <span className="font-semibold text-ivory">{a.result.bestMove ?? "none"}</span></p>
+            {p.arrowsEnabled && a.result.lines.length > 0 && (
+              <ul className="mt-4 grid gap-1.5">
+                {a.result.lines.map((line, i) => (
+                  <li key={line.rank}>
+                    <button type="button" onClick={() => p.onPreview(i)} className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition ${p.previewCandidate === i ? "bg-raised ring-1 ring-white/15" : "hover:bg-white/5"}`}>
+                      <i className="size-2.5 shrink-0 rounded-full" style={{ background: ARROW_COLORS[i % ARROW_COLORS.length] }} />
+                      <span className="font-semibold text-ivory">{line.pv[0] ?? "none"}</span>
+                      <span className="ml-auto tabular-nums text-mute">{formatScore(line.score, a.turn)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {a.result.pv.length > 0 && <p className="mt-4 text-xs leading-relaxed text-mute">Main line: {a.result.pv.join(" ")}</p>}
+            <p className="mt-3 text-xs leading-relaxed text-mute">
+              Scores are from White's side. {a.result.nodes.toLocaleString()} positions in {a.result.timeMs} ms{a.result.truncated ? ", stopped early at the time limit" : ""}{a.result.fromCache ? ", from cache" : ""}.
+            </p>
+          </div>
+        </Section>
       )}
-      <p className="engine-note">Deeper searches take longer. Analysis is unavailable while you are playing a live online game.</p>
-    </section>
+    </>
   );
 }

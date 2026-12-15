@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { AI_RATING_OPTIONS } from "../lib/aiRatings.js";
+import { Field, Section, Segmented, Switch, inputClass } from "./ui/Controls.js";
 
 interface PlayerSettingsProps {
   playerName: string;
@@ -13,47 +15,43 @@ interface PlayerSettingsProps {
   onEvaluationBarEnabledChange: (value: boolean) => void;
 }
 
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return <button type="button" role="switch" aria-checked={on} className={on ? "toggle-switch on" : "toggle-switch"} onClick={() => onChange(!on)}><span /></button>;
+function Row({ title, hint, control }: { title: string; hint: string; control: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0"><p className="text-sm font-medium text-ivory">{title}</p><p className="mt-0.5 text-xs leading-relaxed text-mute">{hint}</p></div>
+      {control}
+    </div>
+  );
 }
 
-export default function PlayerSettings(props: PlayerSettingsProps) {
+export default function PlayerSettings(p: PlayerSettingsProps) {
+  const ratings = [...AI_RATING_OPTIONS.map(o => ({ value: o.value as number | "max", label: String(o.value) })), { value: "max" as const, label: "Maximum" }];
   return (
-    <section className="player-settings side-card">
-      <div className="card-title-row">
-        <div><p className="eyebrow">PREFERENCES</p><h2>Player settings</h2></div>
-        <span className="engine-icon">⚙</span>
-      </div>
-      <label className="settings-field">
-        <span>PLAYER DISPLAY NAME</span>
-        <input value={props.playerName} maxLength={24} onChange={event => props.onPlayerNameChange(event.target.value)} />
-        <small>Shown to your opponent in online rooms.</small>
-      </label>
-      <div className="settings-grid">
-        <label className="settings-field">
-          <span>DEFAULT SIDE VS AI</span>
-          <select value={props.humanColor} onChange={event => props.onHumanColorChange(event.target.value === "black" ? "black" : "white")}>
-            <option value="white">Play White</option>
-            <option value="black">Play Black</option>
-          </select>
-        </label>
-        <label className="settings-field">
-          <span>DEFAULT BOT RATING</span>
-          <select value={props.aiRating ?? "max"} onChange={event => props.onAiRatingChange(event.target.value === "max" ? null : Number(event.target.value))}>
-            {AI_RATING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            <option value="max">Maximum · unrestricted</option>
-          </select>
-          <small>Stockfish UCI_Elo strength limiting. The server reports the supported range.</small>
-        </label>
-      </div>
-      <div className="settings-preference">
-        <div><strong>Analysis arrows</strong><small>Show engine arrows and candidate variations on the Analysis page.</small></div>
-        <Toggle on={props.analysisEnabled} onChange={props.onAnalysisEnabledChange} />
-      </div>
-      <div className="settings-preference">
-        <div><strong>Evaluation bar</strong><small>Show the White-versus-Black evaluation beside the board once a position is analysed.</small></div>
-        <Toggle on={props.evaluationBarEnabled} onChange={props.onEvaluationBarEnabledChange} />
-      </div>
-    </section>
+    <>
+      <Section title="Player">
+        <Field label="Display name" hint="Your opponent sees this in online games.">
+          <input className={inputClass} value={p.playerName} maxLength={24} onChange={e => p.onPlayerNameChange(e.target.value)} />
+        </Field>
+      </Section>
+      <Section title="Playing the computer">
+        <div className="grid gap-4">
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ivory">Your side</span>
+            <Segmented label="Your side" value={p.humanColor} onChange={p.onHumanColorChange} options={[{ value: "white", label: "White" }, { value: "black", label: "Black" }]} />
+          </div>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-ivory">Bot rating</span>
+            <Segmented label="Bot rating" value={p.aiRating ?? "max"} onChange={v => p.onAiRatingChange(v === "max" ? null : Number(v))} options={ratings} />
+            <span className="mt-1.5 block text-xs leading-relaxed text-mute">Strength is limited with Stockfish's Elo setting. The server reports the range its engine supports.</span>
+          </div>
+        </div>
+      </Section>
+      <Section title="Analysis">
+        <div className="divide-y divide-white/8">
+          <Row title="Engine arrows" hint="Show suggested moves and variations on the board." control={<Switch label="Engine arrows" on={p.analysisEnabled} onChange={p.onAnalysisEnabledChange} />} />
+          <Row title="Evaluation bar" hint="Show who is ahead beside the board once a position is analysed." control={<Switch label="Evaluation bar" on={p.evaluationBarEnabled} onChange={p.onEvaluationBarEnabledChange} />} />
+        </div>
+      </Section>
+    </>
   );
 }

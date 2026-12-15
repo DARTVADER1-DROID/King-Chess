@@ -40,7 +40,7 @@ python3 tests/e2e/test_e2e.py     # 33 end-to-end tests against the real binary 
 python3 tests/load/ws_load.py 1000 12   # indicative load test
 make sanitize                     # unit tests under AddressSanitizer + UBSan
 python3 tools/validate_protocol.py      # schema / fixtures / error-code / generated-types drift
-cd apps/web && npm test           # 27 unit tests for the pure client logic
+cd apps/web && npm test           # 29 unit tests for the pure client logic
 ```
 
 ## Configuration

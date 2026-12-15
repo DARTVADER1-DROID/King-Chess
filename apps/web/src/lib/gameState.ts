@@ -137,9 +137,9 @@ const REASON_TEXT: Record<string, string> = {
 
 export function describeResult(result: string, reason: string): string {
   const why = REASON_TEXT[reason] ?? reason;
-  if (result === "1-0") return `${why} · White wins`;
-  if (result === "0-1") return `${why} · Black wins`;
-  return `${why} · Draw`;
+  if (result === "1-0") return `${why}. White wins.`;
+  if (result === "0-1") return `${why}. Black wins.`;
+  return `${why}. The game is drawn.`;
 }
 
 export function remainingMs(room: RoomView, color: Color, nowPerf: number): number | null {
@@ -154,5 +154,5 @@ export function formatClock(ms: number): string {
   const total = Math.ceil(ms / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;
-  return ms < 20000 && ms > 0 ? `${m}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }

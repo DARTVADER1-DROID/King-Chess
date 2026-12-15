@@ -20,17 +20,17 @@ export interface LabelInput {
 const COLOR_TITLE: Record<Color, string> = { white: "White", black: "Black" };
 
 function labelFor(color: Color, input: LabelInput): BoardLabel {
-  const pieces = `${COLOR_TITLE[color]} pieces`;
+  const playing = `Playing ${COLOR_TITLE[color]}`;
   const info = input.players?.[color] ?? null;
-  if (input.mode === "local") return { color, name: COLOR_TITLE[color], detail: "Local player" };
+  if (input.mode === "local") return { color, name: COLOR_TITLE[color], detail: "Same device" };
   if (input.mode === "ai") {
     const engineSide = info ? info.isEngine : input.you !== null && input.you !== color;
     return engineSide
-      ? { color, name: "Stockfish", detail: `AI · ${pieces}` }
-      : { color, name: "You", detail: `You · ${pieces}` };
+      ? { color, name: "Stockfish", detail: playing }
+      : { color, name: "You", detail: playing };
   }
-  if (!info) return { color, name: COLOR_TITLE[color], detail: input.waitingForOpponent ? "Waiting for player" : pieces };
-  return { color, name: info.name, detail: input.you === color ? `You · ${pieces}` : pieces };
+  if (!info) return { color, name: COLOR_TITLE[color], detail: input.waitingForOpponent ? "Waiting for a player" : playing };
+  return { color, name: info.name, detail: input.you === color ? `You, ${playing.toLowerCase()}` : playing };
 }
 
 export function boardLabels(input: LabelInput): { top: BoardLabel; bottom: BoardLabel } {
