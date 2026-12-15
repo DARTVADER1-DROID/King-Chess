@@ -6,7 +6,7 @@ on:
       - audit/zip-deployment-readiness
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect-and-build:
@@ -30,7 +30,8 @@ jobs:
           unzip -Z1 king-chess-cpp.zip | tee /tmp/zip-inventory.txt
           echo "=== Archive metadata ==="
           unzip -t king-chess-cpp.zip
-          TMP="$(mktemp -d)"
+          TMP="$RUNNER_TEMP/king-chess-zip"
+          mkdir -p "$TMP"
           unzip -q king-chess-cpp.zip -d "$TMP"
           PACKAGE="$(find "$TMP" -type f -path '*/apps/web/package.json' -print -quit)"
           if [ -n "$PACKAGE" ]; then
@@ -43,6 +44,7 @@ jobs:
             exit 1
           fi
           echo "Archive source root: $SOURCE_ROOT"
+          echo "SOURCE_ROOT=$SOURCE_ROOT" >> "$GITHUB_ENV"
           echo "=== Overlay archive onto isolated checkout ==="
           rsync -a "$SOURCE_ROOT/" "$GITHUB_WORKSPACE/"
           echo "=== Changed files after overlay ==="
@@ -105,3 +107,17 @@ jobs:
 
       - name: Build production container image
         run: docker build -f docker/Dockerfile -t king-chess-server:zip-audit .
+
+      - name: Persist tested ZIP overlay to audit branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No ZIP overlay changes to commit."
+            exit 0
+          fi
+          git commit -m "Apply tested king-chess-cpp ZIP updates"
+          git push origin HEAD:audit/zip-deployment-readiness
