@@ -1,0 +1,68 @@
+name: ZIP deployment readiness audit
+
+on:
+  push:
+    branches:
+      - audit/zip-deployment-readiness
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract ZIP and report contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f king-chess-cpp.zip
+          echo "=== ZIP inventory ==="
+          unzip -Z1 king-chess-cpp.zip | tee /tmp/zip-inventory.txt
+          echo "=== Archive metadata ==="
+          unzip -t king-chess-cpp.zip
+          TMP="$(mktemp -d)"
+          unzip -q king-chess-cpp.zip -d "$TMP"
+          PACKAGE="$(find "$TMP" -type f -path '*/apps/web/package.json' -print -quit)"
+          if [ -n "$PACKAGE" ]; then
+            SOURCE_ROOT="${PACKAGE%/apps/web/package.json}"
+          elif [ -f "$TMP/apps/web/src/App.tsx" ]; then
+            SOURCE_ROOT="$TMP"
+          else
+            echo "::error::Could not locate apps/web in the extracted archive."
+            find "$TMP" -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+          echo "Archive source root: $SOURCE_ROOT"
+          echo "=== Overlay archive onto isolated checkout ==="
+          rsync -a "$SOURCE_ROOT/" "$GITHUB_WORKSPACE/"
+          echo "=== Changed files after overlay ==="
+          git status --short
+          git diff --stat
+          echo "=== Key frontend files ==="
+          ls -la apps/web/src
+          echo "=== Entry point stylesheet imports ==="
+          grep -RInE 'import .*\.css' apps/web/src --include='*.tsx' --include='*.ts' || true
+          echo "=== Stylesheet files ==="
+          find apps/web/src -maxdepth 3 -type f -name '*.css' -print
+
+      - name: Install frontend dependencies
+        working-directory: apps/web
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck and production build
+        working-directory: apps/web
+        run: npm run build
+
+      - name: Frontend unit tests
+        working-directory: apps/web
+        run: npm test
