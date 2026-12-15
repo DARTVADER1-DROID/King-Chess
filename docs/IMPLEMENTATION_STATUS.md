@@ -15,7 +15,8 @@ implemented), **Unverified** (written, but could not be run in the environment t
 | Architecture rule (`server/tools/check_layers.py`) | passes; self-test proves it catches violations |
 | Protocol drift (`tools/validate_protocol.py`): fixtures vs schema, error codes vs schema, generated TypeScript up to date | passes |
 | Web: type-check of the whole client | clean, **against stand-in declarations for react and chess.js** (real packages could not be installed offline) |
-| Web: unit tests of the pure client logic (navigation, reducer, labels, evaluation, protocol helpers, storage) | 27 / 27 pass |
+| Web: unit tests of the pure client logic (navigation, reducer, labels, evaluation, protocol helpers, storage, copy) | 29 / 29 pass |
+| Web redesign (`docs/DESIGN.md`): Tailwind compiled with the real v4 compiler; the app bundled and driven in headless Chromium against the real server; screens reviewed at phone, tablet and desktop sizes; every class used compiles to CSS | done. Not covered: real `chess.js` (a stand-in with the same API was used for the preview), `vite build`, Safari/Firefox |
 | Clean build of the packaged tree from scratch (`make all`, one core, GCC 13) | about 100 s; the same test suites then pass. This run found one real bug (close frames could be lost to a TCP reset when closing a flooding client), fixed with a lingering close |
 | Load test (`server/tests/load/ws_load.py`, single-core machine, Python client on the same core) | 10,000 concurrent connections / 5,000 games / 30,000 moves, 0 errors, server CPU 1.5 s, RSS 38 MB. Client-bound latency, so the numbers are a floor, not a limit |
 
@@ -30,7 +31,8 @@ Test counts and commands: see the README.
 3. **A real Stockfish.** All engine behaviour was tested with a scriptable fake UCI engine (crashes, ignored `stop`, stale or
    duplicate `bestmove`, garbage output, slow start, missing Elo options) and unit tests of the parser on realistic lines.
    Run the end-to-end suite once with `KC_FAKE_ENGINE_BIN` unset and a real engine for a smoke test, and calibrate `EngineBudget`.
-4. **The web client in a browser.** It type-checks and its pure logic is tested, but `vite build`, rendering, and interaction
+4. **The web client with the real toolchain.** The redesigned client was exercised in headless Chromium through an esbuild bundle
+   (with a stand-in for `chess.js`) against the real server, but `npm install`, `vite build`, the real `chess.js` and other browsers
    were not run. The original Playwright UI tests were not ported.
 5. **Platforms.** Linux only (epoll, `signalfd`, `getrandom`). macOS or Windows need a different `IIoLoop` implementation.
 6. `apps/web/package-lock.json` could not be generated offline. CI uses `npm ci`, which fails until you run `npm install` once and

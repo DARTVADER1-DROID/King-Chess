@@ -1,17 +1,21 @@
-export default function MoveList({ moves }: { moves: readonly string[] }) {
+export default function MoveList({ moves, className = "" }: { moves: readonly string[]; className?: string }) {
+  if (moves.length === 0) return <p className="py-6 text-center text-sm text-mute">No moves yet. Make the first move on the board.</p>;
+  const rows = Math.ceil(moves.length / 2);
   return (
-    <section className="side-card moves-card history-card">
-      <div className="card-title-row"><div><p className="eyebrow">MOVE TRACKER</p><h2>Move history</h2></div><span className="count-tag">{moves.length}</span></div>
-      <div className="move-list">
-        {moves.length === 0 ? <p className="empty-state">Your moves will appear here.</p> :
-          Array.from({ length: Math.ceil(moves.length / 2) }, (_, index) => (
-            <div className="move-row" key={index}>
-              <span className="move-number">{index + 1}.</span>
-              <span>{moves[index * 2] ?? "—"}</span>
-              <span>{moves[index * 2 + 1] ?? "…"}</span>
-            </div>
-          ))}
-      </div>
-    </section>
+    <ol className={`grid gap-px ${className}`}>
+      {Array.from({ length: rows }, (_, i) => {
+        const w = moves[i * 2];
+        const b = moves[i * 2 + 1];
+        const lastIsW = i * 2 === moves.length - 1;
+        const lastIsB = i * 2 + 1 === moves.length - 1;
+        return (
+          <li key={i} className="grid grid-cols-[2.25rem_1fr_1fr] items-center rounded-md px-2 py-1.5 text-sm odd:bg-white/[.03]">
+            <span className="text-mute">{i + 1}</span>
+            <span className={lastIsW ? "font-semibold text-signal" : "text-ivory"}>{w}</span>
+            <span className={lastIsB ? "font-semibold text-signal" : "text-ivory"}>{b ?? ""}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

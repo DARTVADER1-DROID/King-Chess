@@ -1,0 +1,129 @@
+name: ZIP deployment readiness audit
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  inspect-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract ZIP and report contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f king-chess-cpp.zip
+          echo "=== ZIP inventory ==="
+          unzip -Z1 king-chess-cpp.zip | tee /tmp/zip-inventory.txt
+          echo "=== Archive metadata ==="
+          unzip -t king-chess-cpp.zip
+          TMP="$RUNNER_TEMP/king-chess-zip"
+          mkdir -p "$TMP"
+          unzip -q king-chess-cpp.zip -d "$TMP"
+          PACKAGE="$(find "$TMP" -type f -path '*/apps/web/package.json' -print -quit)"
+          if [ -n "$PACKAGE" ]; then
+            SOURCE_ROOT="${PACKAGE%/apps/web/package.json}"
+          elif [ -f "$TMP/apps/web/src/App.tsx" ]; then
+            SOURCE_ROOT="$TMP"
+          else
+            echo "::error::Could not locate apps/web in the extracted archive."
+            find "$TMP" -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+          echo "Archive source root: $SOURCE_ROOT"
+          echo "SOURCE_ROOT=$SOURCE_ROOT" >> "$GITHUB_ENV"
+          echo "=== Overlay archive onto isolated checkout ==="
+          rsync -a "$SOURCE_ROOT/" "$GITHUB_WORKSPACE/"
+          echo "=== Changed files after overlay ==="
+          git status --short
+          git diff --stat
+          echo "=== Key frontend files ==="
+          ls -la apps/web/src
+          echo "=== Entry point stylesheet imports ==="
+          grep -RInE 'import .*\.css' apps/web/src --include='*.tsx' --include='*.ts' || true
+          echo "=== Stylesheet files ==="
+          find apps/web/src -maxdepth 3 -type f -name '*.css' -print
+
+      - name: Install frontend dependencies
+        working-directory: apps/web
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck and production build
+        working-directory: apps/web
+        run: npm run build
+
+      - name: Frontend unit tests
+        working-directory: apps/web
+        run: npm test
+
+      - name: Persist tested ZIP overlay to audit branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          # The connected GitHub App lacks workflow-write permission; keep CI workflows untouched.
+          git reset -q -- .github/workflows/ci.yml
+          if git diff --cached --quiet; then
+            echo "No ZIP overlay changes to commit."
+            exit 0
+          fi
+          git commit -m "Apply tested king-chess-cpp ZIP updates"
+          git pull --rebase origin audit/zip-deployment-readiness
+          git push origin HEAD:audit/zip-deployment-readiness
+
+      - name: Inspect deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== Render Blueprint ==="
+          sed -n '1,260p' render.yaml
+          echo "=== Dockerfile ==="
+          sed -n '1,240p' docker/Dockerfile
+          echo "=== Frontend Vite config ==="
+          sed -n '1,220p' apps/web/vite.config.ts
+          echo "=== Frontend entry point ==="
+          cat apps/web/src/main.tsx
+          echo "=== Frontend environment template ==="
+          cat apps/web/.env.example
+          echo "=== Root package scripts ==="
+          cat package.json
+          echo "=== Archive implementation status ==="
+          sed -n '1,220p' docs/IMPLEMENTATION_STATUS.md
+
+      - name: Validate protocol compatibility
+        run: python3 tools/validate_protocol.py
+
+      - name: Build and test C++ server (release)
+        working-directory: server
+        run: |
+          cmake --preset release
+          cmake --build --preset release -j 2
+          ctest --preset release
+
+      - name: Build and test C++ server (ASAN)
+        working-directory: server
+        run: |
+          cmake --preset asan
+          cmake --build --preset asan -j 2
+          ctest --preset asan
+
+      - name: Build production container image
+        run: docker build -f docker/Dockerfile -t king-chess-server:zip-audit .
+
+
+# Re-run extraction against the latest ZIP overlay for deployment.

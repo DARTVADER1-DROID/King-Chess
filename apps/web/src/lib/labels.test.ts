@@ -11,9 +11,9 @@ test("CLI-02: playing White vs the engine puts Stockfish on the Black (top) edge
   const l = boardLabels({ mode: "ai", flipped: false, you: "white", players: engineRoomPlayers("white"), waitingForOpponent: false });
   assert.equal(l.top.color, "black");
   assert.equal(l.top.name, "Stockfish");
-  assert.equal(l.top.detail, "AI · Black pieces");
+  assert.equal(l.top.detail, "Playing Black");
   assert.equal(l.bottom.name, "You");
-  assert.equal(l.bottom.detail, "You · White pieces");
+  assert.equal(l.bottom.detail, "Playing White");
 });
 
 test("CLI-02: the labels follow the board when it is flipped", () => {
@@ -22,7 +22,7 @@ test("CLI-02: the labels follow the board when it is flipped", () => {
   assert.equal(l.top.name, "Stockfish");
   assert.equal(l.bottom.color, "black");
   assert.equal(l.bottom.name, "You");
-  assert.equal(l.bottom.detail, "You · Black pieces");
+  assert.equal(l.bottom.detail, "Playing Black");
 });
 
 test("before the engine room exists the labels still use the chosen side", () => {
@@ -36,13 +36,14 @@ test("online rooms show player names and mark you", () => {
   const l = boardLabels({ mode: "online", flipped: false, you: "white", players, waitingForOpponent: false });
   assert.equal(l.top.name, "Bob");
   assert.equal(l.bottom.name, "Alice");
-  assert.equal(l.bottom.detail, "You · White pieces");
+  assert.equal(l.bottom.detail, "You, playing white");
   const waiting = boardLabels({ mode: "online", flipped: false, you: "white", players: { white: players.white, black: null }, waitingForOpponent: true });
-  assert.equal(waiting.top.detail, "Waiting for player");
+  assert.equal(waiting.top.detail, "Waiting for a player");
 });
 
 test("local mode labels both sides plainly", () => {
   const l = boardLabels({ mode: "local", flipped: true, you: null, players: null, waitingForOpponent: false });
   assert.equal(l.top.name, "White");
   assert.equal(l.bottom.name, "Black");
+  assert.equal(l.top.detail, "Same device");
 });
